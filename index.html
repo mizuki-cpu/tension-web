@@ -1,0 +1,4475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>TENSION</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #050505; font-family: 'Helvetica Neue', Georgia, serif; color: #D4AF37; touch-action: none; }
+body { display: flex; flex-direction: column; align-items: center; position: relative; }
+
+/* === 言語選択画面 === */
+.lang-select { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #0A0A0A; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
+.lang-select.hidden { display: none; }
+.lang-select-title { font-family: Georgia, serif; font-size: 32px; letter-spacing: 10px; color: #D4AF37; margin-bottom: 10px; font-weight: 300; }
+.lang-select-subtitle { font-size: 10px; letter-spacing: 4px; color: #666; margin-bottom: 30px; }
+.lang-select-prompt { font-size: 11px; letter-spacing: 3px; color: #888; margin-bottom: 25px; }
+.lang-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 400px; }
+.lang-btn { background: rgba(212, 175, 55, 0.05); border: 1px solid rgba(212, 175, 55, 0.3); color: #D4AF37; padding: 12px 14px; font-family: Georgia, serif; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 12px; transition: all 0.2s; }
+.lang-btn:active, .lang-btn:hover { background: rgba(212, 175, 55, 0.15); border-color: #D4AF37; transform: scale(0.98); }
+.lang-flag { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 30px; flex-shrink: 0; }
+.lang-flag svg { border-radius: 3px; box-shadow: 0 0 0 1px rgba(255,255,255,0.2), 0 1px 3px rgba(0,0,0,0.5); display: block; }
+.lang-name { flex: 1; text-align: left; letter-spacing: 1px; }
+
+/* === 設定ボタン === */
+.settings-btn { position: absolute; top: 16px; left: 12px; background: transparent; border: none; color: #888; font-size: 18px; cursor: pointer; z-index: 50; padding: 8px; }
+.settings-btn:active { color: #D4AF37; }
+
+/* === メインUI === */
+.header { position: absolute; top: 16px; left: 0; right: 0; text-align: center; z-index: 10; pointer-events: none; }
+.title { font-family: Georgia, serif; font-size: 24px; letter-spacing: 8px; font-weight: 300; color: #D4AF37; }
+.subtitle { font-size: 9px; letter-spacing: 3px; color: #555; margin-top: 4px; }
+
+.hud { position: absolute; top: 70px; left: 0; right: 0; display: flex; justify-content: space-around; padding: 0 30px; z-index: 10; pointer-events: none; }
+.hud-item { text-align: center; }
+.hud-label { font-size: 9px; letter-spacing: 2px; color: #555; margin-bottom: 4px; }
+.hud-value { font-size: 28px; font-weight: 300; color: #D4AF37; font-family: Georgia, serif; }
+
+#gameCanvas { display: block; background: #050505; cursor: grab; }
+#gameCanvas:active { cursor: grabbing; }
+
+.status { position: absolute; bottom: 50px; left: 0; right: 0; text-align: center; font-size: 10px; letter-spacing: 2px; color: #888; z-index: 10; pointer-events: none; }
+
+.gameover { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(10, 10, 10, 0.96); border: 1px solid #D4AF37; padding: 50px 70px; text-align: center; z-index: 100; display: none; box-shadow: 0 0 60px rgba(212, 175, 55, 0.3); }
+.gameover.show { display: block; animation: fadeIn 0.5s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translate(-50%, -50%) scale(0.85); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+.gameover h2 { font-family: Georgia, serif; font-size: 28px; letter-spacing: 8px; color: #D4AF37; margin-bottom: 12px; font-weight: 300; }
+.gameover p { font-size: 10px; color: #888; margin-bottom: 30px; letter-spacing: 3px; }
+.gameover .score-display { font-family: Georgia, serif; font-size: 72px; color: #D4AF37; font-weight: 300; margin-bottom: 30px; line-height: 1; }
+.btn { background: transparent; border: 1px solid #D4AF37; color: #D4AF37; padding: 12px 32px; font-size: 11px; letter-spacing: 3px; font-family: Georgia, serif; cursor: pointer; border-radius: 0; transition: all 0.2s; }
+.btn:active { background: #D4AF37; color: #050505; transform: scale(0.95); }
+</style>
+</head>
+<body>
+
+<!-- 言語選択画面 -->
+<div class="lang-select" id="langSelect">
+  <div class="lang-select-title">TENSION</div>
+  <div class="lang-select-subtitle">滴 — SURFACE TENSION</div>
+  <div class="lang-select-prompt" id="langSelectPrompt">SELECT LANGUAGE</div>
+  <div class="lang-grid" id="langGrid"></div>
+</div>
+
+<!-- メインゲーム -->
+<button class="settings-btn" onclick="showLangSelect()" title="Change Language">🌐</button>
+
+<div class="header">
+  <div class="title">TENSION</div>
+  <div class="subtitle" id="appSubtitle">SURFACE TENSION</div>
+</div>
+
+<div class="hud">
+  <div class="hud-item">
+    <div class="hud-label" id="lblCoins">COINS</div>
+    <div class="hud-value" id="coinCount">0</div>
+  </div>
+  <div class="hud-item">
+    <div class="hud-label" id="lblScore">SCORE</div>
+    <div class="hud-value" id="totalScore">0.0</div>
+  </div>
+  <div class="hud-item">
+    <div class="hud-label" id="lblBest">BEST</div>
+    <div class="hud-value" id="bestScore">0.0</div>
+  </div>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<div class="status" id="status">DRAG coin and release to drop</div>
+
+<div class="gameover" id="gameover">
+  <h2 id="gameoverTitle">OVERFLOW</h2>
+  <p id="gameoverSubtitle">SURFACE TENSION BROKEN</p>
+  <div class="score-display" id="finalScore">0</div>
+  <p class="score-label" id="lblTotalScore">TOTAL SCORE</p>
+  <button class="btn" onclick="resetGame()" id="btnTryAgain">TRY AGAIN</button>
+</div>
+
+<script>
+// ============================================
+// TENSION - Phase 2: 12言語ローカライゼーション
+// ============================================
+
+// ============================================
+// 翻訳辞書（12言語 × 約20フレーズ）
+// ============================================
+const I18N = {
+  en: {
+    flag: '🇺🇸',
+    name: 'English',
+    nativeName: 'English',
+    subtitle: 'SURFACE TENSION',
+    selectLang: 'SELECT LANGUAGE',
+    coins: 'COINS',
+    score: 'SCORE',
+    best: 'BEST',
+    height: 'HEIGHT',
+    pt: 'pt',
+    dragHint: 'DRAG coin and release to drop',
+    overflow: 'OVERFLOW',
+    surfaceBroken: 'SURFACE TENSION BROKEN',
+    totalScore: 'TOTAL SCORE',
+    tryAgain: 'TRY AGAIN',
+    coin: 'Coin',
+  },
+  ja: {
+    flag: '🇯🇵',
+    name: 'Japanese',
+    nativeName: '日本語',
+    subtitle: '滴 — 表面張力',
+    selectLang: '言語を選択',
+    coins: 'コイン',
+    score: 'スコア',
+    best: 'ベスト',
+    height: '高さ',
+    pt: 'pt',
+    dragHint: 'コインをドラッグして離す',
+    overflow: '決壊',
+    surfaceBroken: '表面張力の崩壊',
+    totalScore: '合計スコア',
+    tryAgain: 'もう一度',
+    coin: 'コイン',
+  },
+  zh: {
+    flag: '🇨🇳',
+    name: 'Chinese',
+    nativeName: '中文',
+    subtitle: '滴 — 表面张力',
+    selectLang: '选择语言',
+    coins: '硬币',
+    score: '分数',
+    best: '最佳',
+    height: '高度',
+    pt: '分',
+    dragHint: '拖动硬币然后释放',
+    overflow: '溢出',
+    surfaceBroken: '表面张力被打破',
+    totalScore: '总分',
+    tryAgain: '再试一次',
+    coin: '硬币',
+  },
+  ko: {
+    flag: '🇰🇷',
+    name: 'Korean',
+    nativeName: '한국어',
+    subtitle: '滴 — 표면 장력',
+    selectLang: '언어 선택',
+    coins: '동전',
+    score: '점수',
+    best: '최고',
+    height: '높이',
+    pt: '점',
+    dragHint: '동전을 드래그해서 놓기',
+    overflow: '넘침',
+    surfaceBroken: '표면 장력 깨짐',
+    totalScore: '총점',
+    tryAgain: '다시 시도',
+    coin: '동전',
+  },
+  es: {
+    flag: '🇪🇸',
+    name: 'Spanish',
+    nativeName: 'Español',
+    subtitle: 'GOTA — TENSIÓN SUPERFICIAL',
+    selectLang: 'SELECCIONAR IDIOMA',
+    coins: 'MONEDAS',
+    score: 'PUNTOS',
+    best: 'MEJOR',
+    height: 'ALTURA',
+    pt: 'pts',
+    dragHint: 'Arrastra la moneda y suelta',
+    overflow: 'DESBORDE',
+    surfaceBroken: 'TENSIÓN SUPERFICIAL ROTA',
+    totalScore: 'PUNTUACIÓN TOTAL',
+    tryAgain: 'INTENTAR DE NUEVO',
+    coin: 'Moneda',
+  },
+  fr: {
+    flag: '🇫🇷',
+    name: 'French',
+    nativeName: 'Français',
+    subtitle: 'GOUTTE — TENSION SUPERFICIELLE',
+    selectLang: 'CHOISIR LA LANGUE',
+    coins: 'PIÈCES',
+    score: 'SCORE',
+    best: 'MEILLEUR',
+    height: 'HAUTEUR',
+    pt: 'pts',
+    dragHint: 'Glissez la pièce et lâchez',
+    overflow: 'DÉBORDEMENT',
+    surfaceBroken: 'TENSION SUPERFICIELLE BRISÉE',
+    totalScore: 'SCORE TOTAL',
+    tryAgain: 'RÉESSAYER',
+    coin: 'Pièce',
+  },
+  de: {
+    flag: '🇩🇪',
+    name: 'German',
+    nativeName: 'Deutsch',
+    subtitle: 'TROPFEN — OBERFLÄCHENSPANNUNG',
+    selectLang: 'SPRACHE WÄHLEN',
+    coins: 'MÜNZEN',
+    score: 'PUNKTE',
+    best: 'BESTE',
+    height: 'HÖHE',
+    pt: 'Pkt',
+    dragHint: 'Münze ziehen und loslassen',
+    overflow: 'ÜBERLAUF',
+    surfaceBroken: 'OBERFLÄCHENSPANNUNG GEBROCHEN',
+    totalScore: 'GESAMTPUNKTZAHL',
+    tryAgain: 'NOCHMAL VERSUCHEN',
+    coin: 'Münze',
+  },
+  it: {
+    flag: '🇮🇹',
+    name: 'Italian',
+    nativeName: 'Italiano',
+    subtitle: 'GOCCIA — TENSIONE SUPERFICIALE',
+    selectLang: 'SELEZIONA LINGUA',
+    coins: 'MONETE',
+    score: 'PUNTI',
+    best: 'MIGLIORE',
+    height: 'ALTEZZA',
+    pt: 'pt',
+    dragHint: 'Trascina la moneta e rilascia',
+    overflow: 'TRABOCCO',
+    surfaceBroken: 'TENSIONE SUPERFICIALE ROTTA',
+    totalScore: 'PUNTEGGIO TOTALE',
+    tryAgain: 'RIPROVA',
+    coin: 'Moneta',
+  },
+  pt: {
+    flag: '🇧🇷',
+    name: 'Portuguese',
+    nativeName: 'Português',
+    subtitle: 'GOTA — TENSÃO SUPERFICIAL',
+    selectLang: 'SELECIONAR IDIOMA',
+    coins: 'MOEDAS',
+    score: 'PONTOS',
+    best: 'MELHOR',
+    height: 'ALTURA',
+    pt: 'pts',
+    dragHint: 'Arraste a moeda e solte',
+    overflow: 'TRANSBORDOU',
+    surfaceBroken: 'TENSÃO SUPERFICIAL QUEBRADA',
+    totalScore: 'PONTUAÇÃO TOTAL',
+    tryAgain: 'TENTAR NOVAMENTE',
+    coin: 'Moeda',
+  },
+  ru: {
+    flag: '🇷🇺',
+    name: 'Russian',
+    nativeName: 'Русский',
+    subtitle: 'КАПЛЯ — ПОВЕРХНОСТНОЕ НАТЯЖЕНИЕ',
+    selectLang: 'ВЫБЕРИТЕ ЯЗЫК',
+    coins: 'МОНЕТЫ',
+    score: 'ОЧКИ',
+    best: 'ЛУЧШИЙ',
+    height: 'ВЫСОТА',
+    pt: 'оч',
+    dragHint: 'Перетащите монету и отпустите',
+    overflow: 'ПЕРЕЛИВ',
+    surfaceBroken: 'НАТЯЖЕНИЕ НАРУШЕНО',
+    totalScore: 'ОБЩИЙ СЧЁТ',
+    tryAgain: 'СНОВА',
+    coin: 'Монета',
+  },
+  ar: {
+    flag: '🇸🇦',
+    name: 'Arabic',
+    nativeName: 'العربية',
+    subtitle: 'قطرة — التوتر السطحي',
+    selectLang: 'اختر اللغة',
+    coins: 'العملات',
+    score: 'النقاط',
+    best: 'الأفضل',
+    height: 'الارتفاع',
+    pt: 'نقطة',
+    dragHint: 'اسحب العملة وأطلق',
+    overflow: 'فيضان',
+    surfaceBroken: 'كُسر التوتر السطحي',
+    totalScore: 'النقاط الإجمالية',
+    tryAgain: 'حاول مرة أخرى',
+    coin: 'عملة',
+  },
+  hi: {
+    flag: '🇮🇳',
+    name: 'Hindi',
+    nativeName: 'हिन्दी',
+    subtitle: 'बूँद — सतही तनाव',
+    selectLang: 'भाषा चुनें',
+    coins: 'सिक्के',
+    score: 'अंक',
+    best: 'सर्वश्रेष्ठ',
+    height: 'ऊँचाई',
+    pt: 'अंक',
+    dragHint: 'सिक्के को खींचें और छोड़ें',
+    overflow: 'अतिप्रवाह',
+    surfaceBroken: 'सतही तनाव टूट गया',
+    totalScore: 'कुल अंक',
+    tryAgain: 'पुनः प्रयास करें',
+    coin: 'सिक्का',
+  },
+};
+
+// ============================================
+// 各国コインデータ
+// ============================================
+const COINS = {
+  // アメリカPenny: 銅色（赤茶）・大きめ
+  en: {
+    name: 'Penny', weight: 2.5, radius: 18,
+    colors: {
+      base: '#A05020', light: '#D88040', dark: '#5A2810',
+      highlight: '#F0A060', shadow: '#2A1004',
+      edge: '#1A0802'
+    },
+    design: 'lincoln', text: '1¢', shape: 'round',
+  },
+  // 日本1円: アルミシルバー（ほぼ白）・標準
+  ja: {
+    name: '1円玉', weight: 1.0, radius: 18,
+    colors: {
+      base: '#DCE2E8', light: '#F8FAFC', dark: '#8A95A0',
+      highlight: '#FFFFFF', shadow: '#3A4550',
+      edge: '#1E252E'
+    },
+    design: 'youngtree', text: '1', shape: 'round',
+  },
+  // 中国1角: アルミ合金（明るい銀色）
+  zh: {
+    name: '1角', weight: 3.2, radius: 17,
+    colors: {
+      base: '#D8DCE0', light: '#F8FAFC', dark: '#888E94',
+      highlight: '#FFFFFF', shadow: '#3A4048',
+      edge: '#1E2530'
+    },
+    design: 'orchid', text: '一角', shape: 'round',
+  },
+  // 韓国10ウォン: 銅色（黄銅）・赤みのあるゴールド
+  ko: {
+    name: '10원', weight: 1.22, radius: 17,
+    colors: {
+      base: '#C8923C', light: '#F0BE5C', dark: '#704C18',
+      highlight: '#FFD680', shadow: '#3A2406',
+      edge: '#1F1303'
+    },
+    design: 'pagoda', text: '10', shape: 'round',
+  },
+  // ヨーロッパ1セント: 銅色（暗い赤茶）
+  es: { name: '1 céntimo', weight: 2.30, radius: 17,
+    colors: { base: '#8E4818', light: '#C26F35', dark: '#542805', highlight: '#E89055', shadow: '#2A1402', edge: '#180A02' },
+    design: 'euro', text: '1', shape: 'round', },
+  fr: { name: '1 centime', weight: 2.30, radius: 17,
+    colors: { base: '#8E4818', light: '#C26F35', dark: '#542805', highlight: '#E89055', shadow: '#2A1402', edge: '#180A02' },
+    design: 'euro', text: '1', shape: 'round', },
+  de: { name: '1 Cent', weight: 2.30, radius: 17,
+    colors: { base: '#8E4818', light: '#C26F35', dark: '#542805', highlight: '#E89055', shadow: '#2A1402', edge: '#180A02' },
+    design: 'euro', text: '1', shape: 'round', },
+  it: { name: '1 centesimo', weight: 2.30, radius: 17,
+    colors: { base: '#8E4818', light: '#C26F35', dark: '#542805', highlight: '#E89055', shadow: '#2A1402', edge: '#180A02' },
+    design: 'euro', text: '1', shape: 'round', },
+  // ブラジル1センターボ: 銅色だが少し明るく
+  pt: {
+    name: '1 centavo', weight: 2.43, radius: 17,
+    colors: {
+      base: '#B05818', light: '#D88040', dark: '#682E08',
+      highlight: '#F09548', shadow: '#321204',
+      edge: '#1E0802'
+    },
+    design: 'crest', text: '1', shape: 'round',
+  },
+  // ロシア1コペイカ: ピカピカの銀色
+  ru: {
+    name: '1 копейка', weight: 1.50, radius: 16,
+    colors: {
+      base: '#D5DCE5', light: '#F5F8FB', dark: '#8A95A2',
+      highlight: '#FFFFFF', shadow: '#3F4855',
+      edge: '#1F262E'
+    },
+    design: 'george', text: '1', shape: 'round',
+  },
+  // UAEフィルス: 黒っぽい青銅
+  ar: {
+    name: '1 fils', weight: 1.94, radius: 17,
+    colors: {
+      base: '#6E3818', light: '#A05F35', dark: '#3E1E08',
+      highlight: '#C28055', shadow: '#1F0A02',
+      edge: '#0F0501'
+    },
+    design: 'arabic', text: '١', shape: 'round',
+  },
+  // インド1ルピー: ピカピカの銀色（ニッケル）・大きい
+  hi: {
+    name: '₹1', weight: 3.79, radius: 18,
+    colors: {
+      base: '#C0CCD8', light: '#E8EEF4', dark: '#7080A0',
+      highlight: '#FFFFFF', shadow: '#384050',
+      edge: '#1E2530'
+    },
+    design: 'indian', text: '₹', shape: 'round',
+  },
+};
+
+// ============================================
+// 容器（グラス）データ
+// ============================================
+const GLASSES = {
+  en: { // Beer Mug
+    topRadiusX: 105, topRadiusY: 22,
+    bottomRadiusX: 105, bottomRadiusY: 22, // ジョッキは直線
+    height: 200, style: 'mug'
+  },
+  ja: { // ロックグラス（現状維持）
+    topRadiusX: 110, topRadiusY: 24,
+    bottomRadiusX: 92, bottomRadiusY: 20,
+    height: 200, style: 'rocks'
+  },
+  zh: { // 白酒の小さい杯
+    topRadiusX: 90, topRadiusY: 20,
+    bottomRadiusX: 78, bottomRadiusY: 17,
+    height: 180, style: 'small'
+  },
+  ko: { // ソジュグラス
+    topRadiusX: 85, topRadiusY: 18,
+    bottomRadiusX: 75, bottomRadiusY: 16,
+    height: 190, style: 'small'
+  },
+  es: { // シェリーグラス
+    topRadiusX: 95, topRadiusY: 20,
+    bottomRadiusX: 65, bottomRadiusY: 15,
+    height: 200, style: 'cone'
+  },
+  fr: { // ワイングラス
+    topRadiusX: 105, topRadiusY: 22,
+    bottomRadiusX: 70, bottomRadiusY: 16,
+    height: 200, style: 'wine'
+  },
+  de: { // ビアマグ
+    topRadiusX: 110, topRadiusY: 23,
+    bottomRadiusX: 110, bottomRadiusY: 23,
+    height: 210, style: 'mug'
+  },
+  it: { // ワイングラス（小）
+    topRadiusX: 100, topRadiusY: 22,
+    bottomRadiusX: 75, bottomRadiusY: 17,
+    height: 200, style: 'wine'
+  },
+  pt: { // カイピリーニャグラス
+    topRadiusX: 105, topRadiusY: 22,
+    bottomRadiusX: 95, bottomRadiusY: 20,
+    height: 195, style: 'rocks'
+  },
+  ru: { // ウォッカショットグラス
+    topRadiusX: 80, topRadiusY: 18,
+    bottomRadiusX: 75, bottomRadiusY: 17,
+    height: 170, style: 'shot'
+  },
+  ar: { // チャイグラス
+    topRadiusX: 90, topRadiusY: 20,
+    bottomRadiusX: 75, bottomRadiusY: 17,
+    height: 190, style: 'tea'
+  },
+  hi: { // チャイマグ
+    topRadiusX: 100, topRadiusY: 22,
+    bottomRadiusX: 100, bottomRadiusY: 22,
+    height: 200, style: 'mug'
+  },
+};
+
+// ============================================
+// 液体データ
+// ============================================
+const LIQUIDS = {
+  en: { // Beer (琥珀・上品な金)
+    name: 'Beer',
+    top: 'rgba(255, 220, 140, 0.55)',
+    mid: 'rgba(232, 175, 70, 0.7)',
+    bottom: 'rgba(140, 90, 25, 0.92)',
+    deepest: 'rgba(80, 50, 15, 0.95)',
+    foam: true,
+    glow: 'rgba(255, 200, 100, 0.4)',
+  },
+  ja: { // 日本酒（透明感のある淡い金色）
+    name: '日本酒',
+    top: 'rgba(255, 245, 215, 0.45)',
+    mid: 'rgba(232, 215, 175, 0.55)',
+    bottom: 'rgba(180, 160, 110, 0.85)',
+    deepest: 'rgba(110, 95, 60, 0.92)',
+    foam: false,
+    glow: 'rgba(255, 235, 180, 0.35)',
+  },
+  zh: { // 白酒（透明だが温かみある）
+    name: '白酒',
+    top: 'rgba(250, 245, 230, 0.45)',
+    mid: 'rgba(220, 205, 170, 0.55)',
+    bottom: 'rgba(160, 140, 100, 0.82)',
+    deepest: 'rgba(95, 80, 55, 0.9)',
+    foam: false,
+    glow: 'rgba(255, 240, 200, 0.3)',
+  },
+  ko: { // ソジュ（透明・少し青みがかった金）
+    name: '소주',
+    top: 'rgba(248, 245, 225, 0.45)',
+    mid: 'rgba(215, 210, 180, 0.55)',
+    bottom: 'rgba(155, 150, 115, 0.82)',
+    deepest: 'rgba(90, 85, 60, 0.9)',
+    foam: false,
+    glow: 'rgba(245, 235, 190, 0.3)',
+  },
+  es: { // Sangría (深い赤ワイン色)
+    name: 'Sangría',
+    top: 'rgba(180, 60, 65, 0.7)',
+    mid: 'rgba(130, 30, 40, 0.85)',
+    bottom: 'rgba(70, 15, 25, 0.95)',
+    deepest: 'rgba(35, 5, 10, 0.98)',
+    foam: false,
+    glow: 'rgba(220, 80, 60, 0.4)',
+  },
+  fr: { // Vin rouge (高貴な赤)
+    name: 'Vin rouge',
+    top: 'rgba(160, 40, 55, 0.75)',
+    mid: 'rgba(110, 20, 35, 0.9)',
+    bottom: 'rgba(55, 10, 20, 0.96)',
+    deepest: 'rgba(25, 5, 12, 0.98)',
+    foam: false,
+    glow: 'rgba(200, 60, 70, 0.4)',
+  },
+  de: { // ビール (濃い琥珀)
+    name: 'Bier',
+    top: 'rgba(255, 215, 130, 0.55)',
+    mid: 'rgba(220, 165, 55, 0.72)',
+    bottom: 'rgba(130, 80, 20, 0.93)',
+    deepest: 'rgba(70, 45, 10, 0.96)',
+    foam: true,
+    glow: 'rgba(250, 195, 95, 0.4)',
+  },
+  it: { // Chianti (深紅)
+    name: 'Chianti',
+    top: 'rgba(170, 40, 50, 0.75)',
+    mid: 'rgba(115, 20, 35, 0.9)',
+    bottom: 'rgba(60, 10, 20, 0.96)',
+    deepest: 'rgba(30, 5, 12, 0.98)',
+    foam: false,
+    glow: 'rgba(210, 60, 65, 0.4)',
+  },
+  pt: { // Caipirinha (緑黄に金の輝き)
+    name: 'Caipirinha',
+    top: 'rgba(240, 235, 175, 0.6)',
+    mid: 'rgba(200, 215, 120, 0.7)',
+    bottom: 'rgba(125, 155, 50, 0.87)',
+    deepest: 'rgba(70, 90, 25, 0.95)',
+    foam: false,
+    glow: 'rgba(225, 230, 130, 0.4)',
+  },
+  ru: { // ウォッカ（透明・氷の輝き）
+    name: 'Водка',
+    top: 'rgba(245, 248, 250, 0.4)',
+    mid: 'rgba(210, 225, 235, 0.5)',
+    bottom: 'rgba(145, 175, 200, 0.85)',
+    deepest: 'rgba(80, 110, 145, 0.92)',
+    foam: false,
+    glow: 'rgba(240, 250, 255, 0.4)',
+  },
+  ar: { // チャイ（高貴な琥珀）
+    name: 'شاي',
+    top: 'rgba(240, 175, 110, 0.7)',
+    mid: 'rgba(195, 115, 55, 0.85)',
+    bottom: 'rgba(115, 60, 20, 0.95)',
+    deepest: 'rgba(65, 35, 12, 0.98)',
+    foam: false,
+    glow: 'rgba(235, 165, 95, 0.4)',
+  },
+  hi: { // チャイ（ミルクティー色）
+    name: 'चाय',
+    top: 'rgba(225, 180, 135, 0.75)',
+    mid: 'rgba(170, 115, 75, 0.88)',
+    bottom: 'rgba(105, 65, 35, 0.95)',
+    deepest: 'rgba(60, 35, 15, 0.98)',
+    foam: false,
+    glow: 'rgba(220, 170, 120, 0.4)',
+  },
+};
+
+// ============================================
+// テーマカラー
+// ============================================
+const THEMES = {
+  en: { accent: '#FFA500', name: 'Amber' },
+  ja: { accent: '#D4AF37', name: 'Gold' },
+  zh: { accent: '#C0392B', name: 'Vermilion' },
+  ko: { accent: '#16A085', name: 'Jade' },
+  es: { accent: '#E74C3C', name: 'Rojo' },
+  fr: { accent: '#9B59B6', name: 'Violet' },
+  de: { accent: '#F1C40F', name: 'Gold' },
+  it: { accent: '#27AE60', name: 'Verde' },
+  pt: { accent: '#2ECC71', name: 'Verde' },
+  ru: { accent: '#2980B9', name: 'Blue' },
+  ar: { accent: '#16A085', name: 'Turquoise' },
+  hi: { accent: '#E67E22', name: 'Saffron' },
+};
+
+// 各国の背景設定
+const BACKGROUNDS = {
+  // 🇯🇵 日本: 居酒屋（行灯・障子・木目）
+  ja: {
+    bgColor1: 'rgba(60, 35, 20, 0.5)',    // 暖かい木の色
+    bgColor2: 'rgba(180, 130, 60, 0.15)',  // 行灯の橙
+    tableColor: 'rgba(80, 50, 30, 0.5)',
+    accent: '#D4AF37',
+    style: 'izakaya',
+  },
+  // 🇺🇸 USA: アメリカンバー（ネオン・木カウンター）
+  en: {
+    bgColor1: 'rgba(70, 30, 20, 0.5)',     // 深い赤茶
+    bgColor2: 'rgba(255, 165, 0, 0.18)',   // 琥珀
+    tableColor: 'rgba(60, 30, 15, 0.6)',
+    accent: '#FFA500',
+    style: 'americanbar',
+  },
+  // 🇨🇳 中国: 提灯（赤・金）
+  zh: {
+    bgColor1: 'rgba(120, 20, 20, 0.45)',   // 朱
+    bgColor2: 'rgba(255, 200, 50, 0.15)',  // 金
+    tableColor: 'rgba(80, 20, 15, 0.5)',
+    accent: '#C0392B',
+    style: 'lantern',
+  },
+  // 🇰🇷 韓国: 韓屋（緑・藍）
+  ko: {
+    bgColor1: 'rgba(20, 60, 50, 0.45)',    // 緑
+    bgColor2: 'rgba(80, 150, 130, 0.15)',
+    tableColor: 'rgba(30, 50, 40, 0.5)',
+    accent: '#16A085',
+    style: 'hanok',
+  },
+  // 🇪🇸 スペイン: フラメンコ（朱・橙）
+  es: {
+    bgColor1: 'rgba(140, 30, 20, 0.5)',
+    bgColor2: 'rgba(230, 100, 60, 0.18)',
+    tableColor: 'rgba(80, 25, 15, 0.55)',
+    accent: '#E74C3C',
+    style: 'flamenco',
+  },
+  // 🇫🇷 フランス: パリのカフェ（紫・紺）
+  fr: {
+    bgColor1: 'rgba(40, 25, 60, 0.5)',
+    bgColor2: 'rgba(130, 80, 160, 0.15)',
+    tableColor: 'rgba(30, 20, 50, 0.55)',
+    accent: '#9B59B6',
+    style: 'pariscafe',
+  },
+  // 🇩🇪 ドイツ: ビアホール（黄金・木）
+  de: {
+    bgColor1: 'rgba(80, 50, 20, 0.5)',
+    bgColor2: 'rgba(240, 195, 15, 0.18)',
+    tableColor: 'rgba(70, 45, 20, 0.55)',
+    accent: '#F1C40F',
+    style: 'bierhalle',
+  },
+  // 🇮🇹 イタリア: トスカーナ（緑・赤）
+  it: {
+    bgColor1: 'rgba(40, 70, 30, 0.5)',
+    bgColor2: 'rgba(180, 50, 50, 0.15)',
+    tableColor: 'rgba(50, 60, 30, 0.55)',
+    accent: '#27AE60',
+    style: 'tuscany',
+  },
+  // 🇧🇷 ブラジル: カーニバル（黄緑・黄）
+  pt: {
+    bgColor1: 'rgba(20, 80, 40, 0.5)',
+    bgColor2: 'rgba(255, 220, 30, 0.15)',
+    tableColor: 'rgba(25, 60, 35, 0.55)',
+    accent: '#2ECC71',
+    style: 'carnaval',
+  },
+  // 🇷🇺 ロシア: クレムリン雪夜（青・銀）
+  ru: {
+    bgColor1: 'rgba(20, 40, 80, 0.5)',
+    bgColor2: 'rgba(150, 180, 220, 0.12)',
+    tableColor: 'rgba(25, 35, 60, 0.55)',
+    accent: '#2980B9',
+    style: 'kremlin',
+  },
+  // 🇸🇦 サウジ: 砂漠夕暮れ（砂金）
+  ar: {
+    bgColor1: 'rgba(70, 50, 20, 0.5)',
+    bgColor2: 'rgba(220, 170, 80, 0.18)',
+    tableColor: 'rgba(60, 40, 15, 0.55)',
+    accent: '#16A085',
+    style: 'desert',
+  },
+  // 🇮🇳 インド: 寺院・スパイス（サフラン）
+  hi: {
+    bgColor1: 'rgba(120, 60, 20, 0.5)',
+    bgColor2: 'rgba(240, 140, 50, 0.18)',
+    tableColor: 'rgba(80, 40, 15, 0.55)',
+    accent: '#E67E22',
+    style: 'temple',
+  },
+};
+
+// ============================================
+// 言語設定
+// ============================================
+let currentLang = localStorage.getItem('tension_lang') || null;
+
+function selectLanguage(lang) {
+  currentLang = lang;
+  localStorage.setItem('tension_lang', lang);
+  document.documentElement.lang = lang;
+  applyLanguage();
+  document.getElementById('langSelect').classList.add('hidden');
+  
+  // ゲームを再初期化
+  initGame();
+}
+
+function applyLanguage() {
+  const t = I18N[currentLang];
+  if (!t) return;
+  
+  document.getElementById('appSubtitle').textContent = t.subtitle;
+  document.getElementById('lblCoins').textContent = t.coins;
+  document.getElementById('lblScore').textContent = t.score;
+  document.getElementById('lblBest').textContent = t.best;
+  document.getElementById('lblTotalScore').textContent = t.totalScore;
+  document.getElementById('btnTryAgain').textContent = t.tryAgain;
+  document.getElementById('gameoverTitle').textContent = t.overflow;
+  document.getElementById('gameoverSubtitle').textContent = t.surfaceBroken;
+  document.getElementById('status').textContent = t.dragHint;
+  
+  // テーマカラー
+  const theme = THEMES[currentLang];
+  document.documentElement.style.setProperty('--accent', theme.accent);
+}
+
+function showLangSelect() {
+  document.getElementById('langSelect').classList.remove('hidden');
+}
+
+// フラグSVG (シンプル版)
+const FLAG_SVG = {
+  en: '<svg width="24" height="16" viewBox="0 0 24 16"><rect width="24" height="16" fill="#B22234"/><rect y="2" width="24" height="1" fill="#fff"/><rect y="4" width="24" height="1" fill="#fff"/><rect y="6" width="24" height="1" fill="#fff"/><rect y="8" width="24" height="1" fill="#fff"/><rect y="10" width="24" height="1" fill="#fff"/><rect y="12" width="24" height="1" fill="#fff"/><rect y="14" width="24" height="1" fill="#fff"/><rect width="10" height="9" fill="#3C3B6E"/></svg>',
+  ja: '<svg width="24" height="16" viewBox="0 0 24 16"><rect width="24" height="16" fill="#fff"/><circle cx="12" cy="8" r="4.8" fill="#BC002D"/></svg>',
+  zh: '<svg width="24" height="16" viewBox="0 0 24 16"><rect width="24" height="16" fill="#DE2910"/><polygon points="4,3 4.6,4.8 6.5,4.8 5,5.9 5.6,7.7 4,6.6 2.4,7.7 3,5.9 1.5,4.8 3.4,4.8" fill="#FFDE00"/></svg>',
+  ko: '<svg width="24" height="16" viewBox="0 0 24 16"><rect width="24" height="16" fill="#fff"/><circle cx="12" cy="8" r="4.5" fill="#CD2E3A"/><path d="M 12 3.5 A 2.25 2.25 0 0 1 12 8 A 2.25 2.25 0 0 0 12 12.5" fill="#0047A0"/></svg>',
+  es: '<svg width="24" height="16" viewBox="0 0 24 16"><rect width="24" height="4" fill="#AA151B"/><rect y="4" width="24" height="8" fill="#F1BF00"/><rect y="12" width="24" height="4" fill="#AA151B"/></svg>',
+  fr: '<svg width="24" height="16" viewBox="0 0 24 16"><rect width="8" height="16" fill="#0055A4"/><rect x="8" width="8" height="16" fill="#fff"/><rect x="16" width="8" height="16" fill="#EF4135"/></svg>',
+  de: '<svg width="24" height="16" viewBox="0 0 24 16"><rect width="24" height="5.33" fill="#000"/><rect y="5.33" width="24" height="5.33" fill="#DD0000"/><rect y="10.66" width="24" height="5.34" fill="#FFCE00"/></svg>',
+  it: '<svg width="24" height="16" viewBox="0 0 24 16"><rect width="8" height="16" fill="#009246"/><rect x="8" width="8" height="16" fill="#fff"/><rect x="16" width="8" height="16" fill="#CE2B37"/></svg>',
+  pt: '<svg width="24" height="16" viewBox="0 0 24 16"><rect width="24" height="8" fill="#009C3B"/><rect y="8" width="24" height="8" fill="#FFDF00"/><circle cx="12" cy="8" r="3" fill="#002776"/></svg>',
+  ru: '<svg width="24" height="16" viewBox="0 0 24 16"><rect width="24" height="5.33" fill="#fff"/><rect y="5.33" width="24" height="5.33" fill="#0039A6"/><rect y="10.66" width="24" height="5.34" fill="#D52B1E"/></svg>',
+  ar: '<svg width="24" height="16" viewBox="0 0 24 16"><rect width="24" height="16" fill="#006C35"/><text x="12" y="11" text-anchor="middle" font-family="serif" font-size="6" fill="#fff">SA</text></svg>',
+  hi: '<svg width="24" height="16" viewBox="0 0 24 16"><rect width="24" height="5.33" fill="#FF9933"/><rect y="5.33" width="24" height="5.33" fill="#fff"/><rect y="10.66" width="24" height="5.34" fill="#138808"/><circle cx="12" cy="8" r="2" fill="none" stroke="#000080" stroke-width="0.4"/></svg>',
+};
+
+function buildLangSelect() {
+  const grid = document.getElementById('langGrid');
+  grid.innerHTML = '';
+  
+  Object.entries(I18N).forEach(([code, lang]) => {
+    const btn = document.createElement('button');
+    btn.className = 'lang-btn';
+    const flagSvg = FLAG_SVG[code] || '';
+    btn.innerHTML = `<span class="lang-flag">${flagSvg}</span><span class="lang-name">${lang.nativeName}</span>`;
+    btn.onclick = () => selectLanguage(code);
+    grid.appendChild(btn);
+  });
+}
+
+// ============================================
+// ゲーム本体
+// ============================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let WIDTH = window.innerWidth;
+let HEIGHT = window.innerHeight;
+canvas.width = WIDTH;
+canvas.height = HEIGHT;
+
+// ゲーム状態
+const STATE = {
+  coinCount: 0,
+  totalScore: 0,
+  bestScore: 0,
+  gameOver: false,
+  overflowing: false,
+  overflowProgress: 0,
+  liquidLevel: 0,
+  liquidSurface: [],
+  fallingCoins: [],
+  floatingCoins: [],
+  particles: [],
+  spillDrops: [],
+  scorePopups: [],
+  ripples: [],      // 新規：リング状の波紋
+  sparkles: [],     // 新規：着水時の金色キラめき
+  scoreShake: 0,    // 新規：スコアの振動
+  glassShake: { x: 0, y: 0, intensity: 0 },  // 新規：グラスの振動
+  
+  coinX: -1000,
+  coinY: -1000,
+  isDragging: false,
+  dragOffsetX: 0,
+  dragOffsetY: 0,
+  
+  time: 0,
+};
+
+// グラス（動的に変わる）
+let GLASS = {
+  x: WIDTH / 2,
+  y: HEIGHT * 0.55,
+  topRadiusX: 110,
+  topRadiusY: 24,
+  bottomRadiusX: 92,
+  bottomRadiusY: 20,
+  height: 200,
+  style: 'rocks',
+};
+
+let glassTopY, glassBottomY;
+
+function updateGlassConfig() {
+  const config = GLASSES[currentLang] || GLASSES.ja;
+  GLASS.x = WIDTH / 2;
+  GLASS.y = HEIGHT * 0.6;
+  GLASS.topRadiusX = config.topRadiusX;
+  GLASS.topRadiusY = config.topRadiusY;
+  GLASS.bottomRadiusX = config.bottomRadiusX;
+  GLASS.bottomRadiusY = config.bottomRadiusY;
+  GLASS.height = config.height;
+  GLASS.style = config.style;
+  
+  glassTopY = GLASS.y - GLASS.height / 2;
+  glassBottomY = GLASS.y + GLASS.height / 2;
+}
+
+// 物理定数
+const GRAVITY = 0.55;
+const SURFACE_RESOLUTION = 100;
+const SURFACE_TENSION = 0.018;
+const DAMPING = 0.985;  // 波の減衰を強く
+const SPREAD = 0.25;  // 波が落ち着きやすく
+let COIN_RADIUS = 14;
+const LIQUID_RISE_PER_COIN = 1.0;
+const COIN_DEPRESSION = 0.3;
+
+let DROP_MIN_Y = 170;  // HUDの下まで下げる（コインがスコア表示と被らないように）
+let DROP_MAX_Y = 0;
+
+const COIN_MIN_X_RANGE = () => GLASS.x - GLASS.topRadiusX + 20;
+const COIN_MAX_X_RANGE = () => GLASS.x + GLASS.topRadiusX - 20;
+
+function getGlassRadiusAtY(y) {
+  const t = Math.max(0, Math.min(1, (y - glassTopY) / GLASS.height));
+  return {
+    rx: GLASS.topRadiusX + (GLASS.bottomRadiusX - GLASS.topRadiusX) * t,
+    ry: GLASS.topRadiusY + (GLASS.bottomRadiusY - GLASS.topRadiusY) * t
+  };
+}
+
+function initSurface() {
+  STATE.liquidSurface = [];
+  for (let i = 0; i <= SURFACE_RESOLUTION; i++) {
+    STATE.liquidSurface.push({ y: 0, velocity: 0 });
+  }
+  STATE.liquidLevel = GLASS.height * 0.75;
+  STATE.coinX = WIDTH / 2;
+  STATE.coinY = (DROP_MIN_Y + DROP_MAX_Y) / 2;
+}
+
+function disturbSurface(x, force) {
+  if (!STATE.liquidSurface || STATE.liquidSurface.length === 0) return;
+  const baseLiquidY = glassBottomY - STATE.liquidLevel;
+  const { rx: liquidRadiusX } = getGlassRadiusAtY(baseLiquidY);
+  const surfaceWidth = liquidRadiusX * 2;
+  const localX = x - (GLASS.x - liquidRadiusX);
+  const idx = Math.floor((localX / surfaceWidth) * SURFACE_RESOLUTION);
+  
+  if (idx >= 0 && idx <= SURFACE_RESOLUTION) {
+    STATE.liquidSurface[idx].velocity += force;
+    for (let i = 1; i <= 4; i++) {
+      const falloff = (5 - i) / 5;
+      if (idx - i >= 0) STATE.liquidSurface[idx - i].velocity += force * falloff;
+      if (idx + i <= SURFACE_RESOLUTION) STATE.liquidSurface[idx + i].velocity += force * falloff;
+    }
+  }
+}
+
+function updateSurface() {
+  if (!STATE.liquidSurface || STATE.liquidSurface.length === 0) return;
+  const baseLiquidY = glassBottomY - STATE.liquidLevel;
+  const { rx: liquidRadiusX } = getGlassRadiusAtY(baseLiquidY);
+  const surfaceWidth = liquidRadiusX * 2;
+  const topL = GLASS.x - liquidRadiusX;
+  
+  for (let i = 0; i <= SURFACE_RESOLUTION; i++) {
+    const point = STATE.liquidSurface[i];
+    const force = SURFACE_TENSION * (0 - point.y);
+    point.velocity += force;
+    point.velocity *= DAMPING;
+    point.y += point.velocity;
+  }
+  
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i <= SURFACE_RESOLUTION; i++) {
+      if (i > 0) {
+        const ld = SPREAD * (STATE.liquidSurface[i].y - STATE.liquidSurface[i - 1].y);
+        STATE.liquidSurface[i - 1].velocity += ld;
+      }
+      if (i < SURFACE_RESOLUTION) {
+        const rd = SPREAD * (STATE.liquidSurface[i].y - STATE.liquidSurface[i + 1].y);
+        STATE.liquidSurface[i + 1].velocity += rd;
+      }
+    }
+  }
+}
+
+function getSurfaceHeight(x) {
+  if (!STATE.liquidSurface || STATE.liquidSurface.length === 0) return 0;
+  const baseLiquidY = glassBottomY - STATE.liquidLevel;
+  const { rx: liquidRadiusX } = getGlassRadiusAtY(baseLiquidY);
+  const surfaceWidth = liquidRadiusX * 2;
+  const topL = GLASS.x - liquidRadiusX;
+  const localX = x - topL;
+  const idx = (localX / surfaceWidth) * SURFACE_RESOLUTION;
+  const i = Math.floor(idx);
+  const t = idx - i;
+  
+  if (i < 0) return STATE.liquidSurface[0].y;
+  if (i >= SURFACE_RESOLUTION) return STATE.liquidSurface[SURFACE_RESOLUTION].y;
+  
+  return STATE.liquidSurface[i].y * (1 - t) + STATE.liquidSurface[i + 1].y * t;
+}
+
+function dropCoin(targetX, startY) {
+  if (STATE.gameOver || STATE.overflowing) return;
+  
+  const surfaceY = glassBottomY - STATE.liquidLevel;
+  const { rx } = getGlassRadiusAtY(surfaceY);
+  const minX = GLASS.x - rx + 18;
+  const maxX = GLASS.x + rx - 18;
+  const clampedX = Math.max(minX, Math.min(maxX, targetX));
+  
+  const heightNormalized = (DROP_MAX_Y - startY) / (DROP_MAX_Y - DROP_MIN_Y);
+  
+  const coin = {
+    x: clampedX,
+    y: startY,
+    vx: 0,
+    vy: 0,
+    radius: COIN_RADIUS,
+    rotation: Math.random() * Math.PI * 2,
+    rotationSpeed: (Math.random() - 0.5) * 0.08, // 優雅な回転
+    flipAngle: 0,
+    flipSpeed: 0.06 + Math.random() * 0.08, // ゆっくり優雅
+    flipAxis: Math.random() < 0.5 ? 'x' : 'y',
+    dropHeight: Math.max(0, Math.min(1, heightNormalized)),
+  };
+  
+  STATE.fallingCoins.push(coin);
+  STATE.coinCount++;
+  
+  const heightBonus = Math.round((1 + coin.dropHeight * 2) * 10) / 10;
+  STATE.totalScore = Math.round((STATE.totalScore + heightBonus) * 10) / 10;
+  
+  updateUI();
+  
+  const t = I18N[currentLang];
+  showStatus(`${t.coin} ${STATE.coinCount}  +${heightBonus.toFixed(1)} ${t.pt}`);
+  
+  let popupColor;
+  if (heightBonus >= 2.5) popupColor = '#FFD700';
+  else if (heightBonus >= 2.0) popupColor = '#E5C04F';
+  else if (heightBonus >= 1.5) popupColor = '#D4AF37';
+  else if (heightBonus >= 1.2) popupColor = '#B89A30';
+  else popupColor = '#888';
+  
+  STATE.scorePopups.push({
+    x: clampedX,
+    y: startY,
+    text: `+${heightBonus.toFixed(1)}`,
+    life: 60,
+    maxLife: 60,
+    vy: -1.5,
+    color: popupColor
+  });
+  
+  STATE.coinX = -1000;
+  STATE.coinY = -1000;
+  
+  setTimeout(() => {
+    STATE.coinX = WIDTH / 2;
+    STATE.coinY = (DROP_MIN_Y + DROP_MAX_Y) / 2;
+  }, 300);
+}
+
+function updateCoins() {
+  STATE.fallingCoins = STATE.fallingCoins.filter(coin => {
+    coin.vy += GRAVITY;
+    coin.y += coin.vy;
+    coin.flipAngle += coin.flipSpeed;
+    coin.rotation += coin.rotationSpeed;
+    
+    const surfaceY = glassBottomY - STATE.liquidLevel + getSurfaceHeight(coin.x);
+    
+    if (coin.y + coin.radius * 0.3 >= surfaceY) {
+      coin.y = surfaceY - coin.radius * 0.2;
+      
+      const impactForce = 1.8 + coin.vy * 0.7 + coin.dropHeight * 4;
+      disturbSurface(coin.x, impactForce);
+      
+      // ===========================
+      // 1. 上方向の大きなスプラッシュ（水しぶき）
+      // ===========================
+      const splashCount = 8 + Math.floor(coin.dropHeight * 12);
+      for (let i = 0; i < splashCount; i++) {
+        // 上方向に偏る（-90度中心）
+        const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.2;
+        const speed = 3 + Math.random() * 4 + coin.dropHeight * 3;
+        STATE.particles.push({
+          x: coin.x + (Math.random() - 0.5) * coin.radius,
+          y: surfaceY,
+          vx: Math.cos(angle) * speed + (Math.random() - 0.5) * 2,
+          vy: Math.sin(angle) * speed - 1 - coin.dropHeight * 2,
+          life: 50 + coin.dropHeight * 25,
+          maxLife: 50 + coin.dropHeight * 25,
+          size: 2 + Math.random() * 2 + coin.dropHeight * 2,
+          type: 'splash',
+        });
+      }
+      
+      // ===========================
+      // 2. リング状の波紋（同心円・2-3回）
+      // ===========================
+      for (let r = 0; r < 3; r++) {
+        STATE.ripples.push({
+          x: coin.x,
+          y: surfaceY,
+          radius: coin.radius * 0.5,
+          maxRadius: coin.radius * (3 + coin.dropHeight * 3),
+          alpha: 0.9 - r * 0.2,
+          delay: r * 4,
+          life: 35 + r * 5,
+          maxLife: 35 + r * 5,
+        });
+      }
+      
+      // ===========================
+      // 3. 金色のキラめき（フラッシュ）
+      // ===========================
+      const sparkleCount = 6 + Math.floor(coin.dropHeight * 4);
+      for (let i = 0; i < sparkleCount; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = coin.radius * (0.8 + Math.random() * 0.8);
+        STATE.sparkles.push({
+          x: coin.x + Math.cos(angle) * dist,
+          y: surfaceY + Math.sin(angle) * dist * 0.3,
+          size: 3 + Math.random() * 3,
+          life: 20 + Math.random() * 15,
+          maxLife: 30,
+          rotation: Math.random() * Math.PI * 2,
+        });
+      }
+      
+      // ===========================
+      // 4. グラスの微振動
+      // ===========================
+      STATE.glassShake.intensity = 3 + coin.dropHeight * 4;
+      
+      // ===========================
+      // 5. スコアの振動
+      // ===========================
+      STATE.scoreShake = 8;
+      const scoreEl = document.getElementById('totalScore');
+      if (scoreEl) {
+        scoreEl.style.transform = 'scale(1.15)';
+        scoreEl.style.color = '#FFE680';
+        setTimeout(() => {
+          scoreEl.style.transform = 'scale(1)';
+          scoreEl.style.color = '';
+        }, 200);
+      }
+      
+      STATE.liquidLevel += LIQUID_RISE_PER_COIN;
+      
+      STATE.floatingCoins.push({
+        x: coin.x,
+        y: coin.y,
+        radius: COIN_RADIUS,
+        rotation: coin.rotation,
+        wobble: Math.random() * Math.PI * 2,
+      });
+      
+      return false;
+    }
+    return true;
+  });
+}
+
+function updateParticles() {
+  STATE.particles = STATE.particles.filter(p => {
+    p.vy += GRAVITY * 0.6;
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life--;
+    return p.life > 0;
+  });
+}
+
+function checkOverflow() {
+  if (STATE.overflowing) return;
+  
+  let maxLevel = 0;
+  for (let i = 0; i <= SURFACE_RESOLUTION; i++) {
+    const level = STATE.liquidLevel - STATE.liquidSurface[i].y;
+    maxLevel = Math.max(maxLevel, level);
+  }
+  
+  if (maxLevel > GLASS.height + 2) {
+    startOverflow();
+  }
+}
+
+function startOverflow() {
+  STATE.overflowing = true;
+  STATE.overflowProgress = 0;
+  showStatus(I18N[currentLang].overflow + '!');
+  
+  for (let angle = 0; angle < Math.PI * 2; angle += 0.15) {
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    const startX = GLASS.x + dx * GLASS.topRadiusX;
+    const startY = glassTopY + dy * GLASS.topRadiusY;
+    
+    for (let i = 0; i < 3; i++) {
+      STATE.spillDrops.push({
+        x: startX + (Math.random() - 0.5) * 10,
+        y: startY + (Math.random() - 0.5) * 5,
+        vx: dx * (0.8 + Math.random() * 2),
+        vy: Math.abs(dy) * 1 + Math.random() * 2,
+        size: 2 + Math.random() * 4,
+        life: 120,
+        delay: Math.random() * 20,
+      });
+    }
+  }
+}
+
+function updateOverflow() {
+  STATE.overflowProgress++;
+  
+  STATE.spillDrops.forEach(drop => {
+    if (drop.delay > 0) { drop.delay--; return; }
+    drop.vy += GRAVITY * 0.7;
+    drop.x += drop.vx;
+    drop.y += drop.vy;
+    drop.life--;
+    if (drop.x < -50 || drop.x > WIDTH + 50 || drop.y < -50) drop.life = 0;
+  });
+  STATE.spillDrops = STATE.spillDrops.filter(d => d.life > 0 && d.y < HEIGHT + 50);
+  
+  if (STATE.overflowProgress % 4 === 0 && STATE.overflowProgress < 60) {
+    const angle = Math.random() * Math.PI * 2;
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    const startX = GLASS.x + dx * GLASS.topRadiusX;
+    const startY = glassTopY + dy * GLASS.topRadiusY;
+    
+    for (let i = 0; i < 3; i++) {
+      STATE.spillDrops.push({
+        x: startX + (Math.random() - 0.5) * 8,
+        y: startY,
+        vx: dx * (0.8 + Math.random() * 2),
+        vy: Math.abs(dy) + Math.random() * 2,
+        size: 2 + Math.random() * 3,
+        life: 100,
+        delay: 0,
+      });
+    }
+  }
+  
+  if (STATE.overflowProgress > 30) {
+    STATE.floatingCoins.forEach(coin => {
+      coin.y += 0.3 + Math.random() * 0.3;
+      coin.rotation += (Math.random() - 0.5) * 0.05;
+    });
+  }
+  
+  if (STATE.overflowProgress >= 100 && !STATE.gameOver) {
+    gameOver();
+  }
+}
+
+// ============================================
+// 描画
+// ============================================
+function draw() {
+  STATE.time += 0.016;
+  ctx.clearRect(0, 0, WIDTH, HEIGHT);
+  
+  // 各国の文化的背景
+  drawCulturalBackground();
+  
+  // グラスの振動を更新＆適用
+  if (STATE.glassShake.intensity > 0.1) {
+    STATE.glassShake.x = (Math.random() - 0.5) * STATE.glassShake.intensity;
+    STATE.glassShake.y = (Math.random() - 0.5) * STATE.glassShake.intensity * 0.5;
+    STATE.glassShake.intensity *= 0.85; // 減衰
+  } else {
+    STATE.glassShake.x = 0;
+    STATE.glassShake.y = 0;
+  }
+  
+  ctx.save();
+  ctx.translate(STATE.glassShake.x, STATE.glassShake.y);
+  
+  drawGlassShadow();
+  drawGlassBack();
+  drawGlassWalls();
+  drawLiquid();
+  drawSunkenCoins();
+  drawFallingCoins();
+  drawRipples();    // リング波紋
+  drawParticles();
+  drawSparkles();   // 金色キラめき
+  drawSpillDrops();
+  drawGlassFront();
+  
+  ctx.restore();
+  
+  drawScorePopups();
+  
+  if (!STATE.overflowing && !STATE.gameOver) {
+    drawWaitingCoin();
+  }
+}
+
+function drawWaitingCoin() {
+  if (STATE.coinX === undefined || STATE.coinY === undefined) return;
+  if (STATE.coinX < 50 || STATE.coinY < 50) return;
+  if (STATE.coinX > WIDTH - 20 || STATE.coinY > HEIGHT - 20) return;
+  
+  let coinX = STATE.coinX;
+  let coinY = STATE.coinY;
+  
+  if (!STATE.isDragging) {
+    coinY = STATE.coinY + Math.sin(STATE.time * 2) * 3;
+  }
+  
+  ctx.save();
+  ctx.strokeStyle = STATE.isDragging ? 'rgba(212, 175, 55, 0.5)' : 'rgba(212, 175, 55, 0.25)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(coinX, coinY + COIN_RADIUS);
+  ctx.lineTo(coinX, glassTopY - 5);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  
+  ctx.fillStyle = STATE.isDragging ? 'rgba(212, 175, 55, 0.7)' : 'rgba(212, 175, 55, 0.4)';
+  ctx.beginPath();
+  ctx.arc(coinX, glassTopY - 5, 4, 0, Math.PI * 2);
+  ctx.fill();
+  
+  const heightPercent = Math.max(0, Math.min(1, (DROP_MAX_Y - coinY) / (DROP_MAX_Y - DROP_MIN_Y)));
+  const heightText = Math.round(heightPercent * 100) + '%';
+  
+  const ptBonus = Math.round((1 + heightPercent * 2) * 10) / 10;
+  let bonusColor;
+  if (ptBonus >= 2.5) bonusColor = '#FFD700';
+  else if (ptBonus >= 2.0) bonusColor = '#E5C04F';
+  else if (ptBonus >= 1.5) bonusColor = '#D4AF37';
+  else if (ptBonus >= 1.2) bonusColor = '#B89A30';
+  else bonusColor = '#888';
+  
+  const t = I18N[currentLang];
+  ctx.fillStyle = STATE.isDragging ? 'rgba(212, 175, 55, 0.9)' : 'rgba(212, 175, 55, 0.5)';
+  ctx.font = '11px Georgia';
+  ctx.textAlign = 'left';
+  ctx.fillText(t.height + ' ' + heightText, coinX + 25, coinY - 6);
+  ctx.fillStyle = bonusColor;
+  ctx.font = 'bold 11px Georgia';
+  ctx.fillText('+' + ptBonus.toFixed(1) + ' ' + t.pt, coinX + 25, coinY + 8);
+  ctx.restore();
+  
+  drawCoin(coinX, coinY, STATE.time * 0.5, 1, null, 1);
+}
+
+// 各国の文化的背景を描画
+function drawCulturalBackground() {
+  const bg = BACKGROUNDS[currentLang] || BACKGROUNDS.ja;
+  
+  // ============================================
+  // 1. ベース背景色（国別カラー）
+  // ============================================
+  const baseGrad = ctx.createRadialGradient(WIDTH / 2, HEIGHT * 0.3, 0, WIDTH / 2, HEIGHT * 0.3, WIDTH * 0.8);
+  baseGrad.addColorStop(0, bg.bgColor2);
+  baseGrad.addColorStop(0.5, bg.bgColor1);
+  baseGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  
+  // ============================================
+  // 2. 各国別の装飾要素
+  // ============================================
+  drawCulturalDecoration(bg.style);
+  
+  // ============================================
+  // 3. グラス周辺のスポットライト（国別の色）
+  // ============================================
+  const spotGrad = ctx.createRadialGradient(GLASS.x, GLASS.y, 0, GLASS.x, GLASS.y, GLASS.topRadiusX * 4);
+  spotGrad.addColorStop(0, hexToRgba(bg.accent, 0.10));
+  spotGrad.addColorStop(0.4, hexToRgba(bg.accent, 0.04));
+  spotGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = spotGrad;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  
+  // ============================================
+  // 4. 床（テーブル）
+  // ============================================
+  const tableGrad = ctx.createLinearGradient(0, glassBottomY, 0, HEIGHT);
+  tableGrad.addColorStop(0, bg.tableColor);
+  tableGrad.addColorStop(0.5, bg.tableColor.replace(/[\d.]+\)$/, '0.2)'));
+  tableGrad.addColorStop(1, 'rgba(0, 0, 0, 0.1)');
+  ctx.fillStyle = tableGrad;
+  ctx.fillRect(0, glassBottomY, WIDTH, HEIGHT);
+  
+  // ============================================
+  // 5. 四隅のビネット
+  // ============================================
+  const vignetteGrad = ctx.createRadialGradient(WIDTH / 2, HEIGHT / 2, WIDTH * 0.3, WIDTH / 2, HEIGHT / 2, WIDTH * 0.85);
+  vignetteGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  vignetteGrad.addColorStop(0.6, 'rgba(0, 0, 0, 0.2)');
+  vignetteGrad.addColorStop(1, 'rgba(0, 0, 0, 0.6)');
+  ctx.fillStyle = vignetteGrad;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  
+}
+
+// HEX → RGBA 変換ヘルパー
+function hexToRgba(hex, alpha) {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+// 各国別の装飾要素（大胆・はっきり見える）
+function drawCulturalDecoration(style) {
+  ctx.save();
+  
+  if (style === 'izakaya') {
+    // 🇯🇵 日本: 提灯（赤い大きな提灯・左右）＋桜の枝
+    drawJapaneseLantern(80, HEIGHT * 0.4, 50);
+    drawJapaneseLantern(WIDTH - 80, HEIGHT * 0.4, 50);
+    
+    // 月（大きな満月・右上）
+    const moonX = WIDTH * 0.92;
+    const moonY = HEIGHT * 0.08;
+    const moonR = 28;
+    
+    // 月の光輪
+    const moonHalo = ctx.createRadialGradient(moonX, moonY, 0, moonX, moonY, moonR * 3);
+    moonHalo.addColorStop(0, 'rgba(255, 240, 200, 0.4)');
+    moonHalo.addColorStop(0.3, 'rgba(255, 220, 150, 0.2)');
+    moonHalo.addColorStop(1, 'rgba(255, 220, 150, 0)');
+    ctx.fillStyle = moonHalo;
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, moonR * 3, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 月本体
+    ctx.fillStyle = 'rgba(255, 245, 220, 0.85)';
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 月のクレーター（微妙な陰）
+    ctx.fillStyle = 'rgba(200, 180, 140, 0.3)';
+    ctx.beginPath();
+    ctx.arc(moonX - 8, moonY - 5, 6, 0, Math.PI * 2);
+    ctx.arc(moonX + 10, moonY + 8, 4, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 桜の枝（左上から）
+    drawSakuraBranch(0, 50, 'right');
+    
+  } else if (style === 'americanbar') {
+    // 🇺🇸 USA: アメリカンバー（木のカウンター＋ネオン＋星）
+    
+    // 木のカウンター（床全体）
+    const woodGrad = ctx.createLinearGradient(0, HEIGHT * 0.7, 0, HEIGHT);
+    woodGrad.addColorStop(0, 'rgba(120, 60, 25, 0.5)');
+    woodGrad.addColorStop(1, 'rgba(60, 30, 10, 0.7)');
+    ctx.fillStyle = woodGrad;
+    ctx.fillRect(0, HEIGHT * 0.72, WIDTH, HEIGHT * 0.28);
+    
+    // 木目
+    for (let i = 0; i < 12; i++) {
+      ctx.strokeStyle = `rgba(80, 40, 15, ${0.15 + Math.random() * 0.1})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const y = HEIGHT * 0.72 + i * 15;
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(WIDTH * 0.3, y + 3, WIDTH * 0.7, y - 3, WIDTH, y + Math.random() * 2);
+      ctx.stroke();
+    }
+    
+    // ネオンサイン「BAR」（中央・グラスの後ろの壁）
+    ctx.save();
+    ctx.font = 'bold 60px Georgia';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255, 80, 80, 0.12)';
+    ctx.shadowColor = 'rgba(255, 50, 50, 0.4)';
+    ctx.shadowBlur = 30;
+    ctx.fillText('BAR', WIDTH / 2, HEIGHT * 0.42);
+    ctx.restore();
+    
+    // 星（HUDの外、左右に配置）
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+    drawStar(40, HEIGHT * 0.4, 6, 5);
+    drawStar(WIDTH - 40, HEIGHT * 0.4, 6, 5);
+    drawStar(40, HEIGHT * 0.5, 5, 5);
+    drawStar(WIDTH - 40, HEIGHT * 0.5, 5, 5);
+    
+  } else if (style === 'lantern') {
+    // 🇨🇳 中国: 赤い提灯（大きく）＋金の装飾
+    drawChineseLantern2(WIDTH * 0.15, HEIGHT * 0.25, 50);
+    drawChineseLantern2(WIDTH * 0.85, HEIGHT * 0.25, 50);
+    
+    // 金の梅花模様（背景）
+    ctx.fillStyle = 'rgba(255, 200, 50, 0.08)';
+    for (let i = 0; i < 8; i++) {
+      const x = (i % 4) * WIDTH * 0.3 + 50;
+      const y = HEIGHT * 0.55 + Math.floor(i / 4) * 80;
+      drawPlumBlossom(x, y, 12);
+    }
+    
+    // 「福」の漢字（大きく中央）
+    ctx.save();
+    ctx.font = 'bold 80px serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255, 200, 50, 0.08)';
+    ctx.fillText('福', WIDTH / 2, HEIGHT * 0.6);
+    ctx.restore();
+    
+  } else if (style === 'hanok') {
+    // 🇰🇷 韓国: 韓屋（伝統的な瓦屋根）+ 太極模様
+    
+    // 屋根のシルエット（大きく、特徴的な反り上がり）
+    ctx.fillStyle = 'rgba(40, 60, 50, 0.6)';
+    ctx.beginPath();
+    ctx.moveTo(0, 120);
+    // 左の反り
+    ctx.bezierCurveTo(WIDTH * 0.1, 90, WIDTH * 0.2, 80, WIDTH * 0.3, 95);
+    // 中央
+    ctx.lineTo(WIDTH * 0.45, 70);
+    ctx.lineTo(WIDTH * 0.55, 70);
+    // 右
+    ctx.lineTo(WIDTH * 0.7, 95);
+    ctx.bezierCurveTo(WIDTH * 0.8, 80, WIDTH * 0.9, 90, WIDTH, 120);
+    ctx.lineTo(WIDTH, 0);
+    ctx.lineTo(0, 0);
+    ctx.closePath();
+    ctx.fill();
+    
+    // 屋根のディテール（瓦のライン）
+    ctx.strokeStyle = 'rgba(60, 80, 70, 0.5)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 5; i++) {
+      ctx.beginPath();
+      ctx.moveTo(WIDTH * 0.2, 95 + i * 4);
+      ctx.lineTo(WIDTH * 0.8, 95 + i * 4);
+      ctx.stroke();
+    }
+    
+    // 太極模様（円・左右）
+    drawTaegeuk(60, HEIGHT * 0.5, 25);
+    drawTaegeuk(WIDTH - 60, HEIGHT * 0.5, 25);
+    
+  } else if (style === 'flamenco') {
+    // 🇪🇸 スペイン: フラメンコ・ギター＋扇＋赤いカーテン
+    
+    // 上部の赤いカーテン（重厚）
+    const curtainGrad = ctx.createLinearGradient(0, 0, 0, HEIGHT * 0.25);
+    curtainGrad.addColorStop(0, 'rgba(140, 20, 30, 0.5)');
+    curtainGrad.addColorStop(1, 'rgba(80, 10, 20, 0.2)');
+    ctx.fillStyle = curtainGrad;
+    
+    // カーテンのウェーブ
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, HEIGHT * 0.2);
+    for (let i = 0; i <= 12; i++) {
+      const x = WIDTH * i / 12;
+      const y = HEIGHT * 0.2 + Math.sin(i * 0.8) * 15;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(WIDTH, 0);
+    ctx.closePath();
+    ctx.fill();
+    
+    // タイル模様（床）
+    ctx.strokeStyle = 'rgba(230, 100, 60, 0.15)';
+    ctx.lineWidth = 1;
+    const tileSize = 50;
+    for (let x = 0; x < WIDTH; x += tileSize) {
+      for (let y = HEIGHT * 0.6; y < HEIGHT; y += tileSize) {
+        ctx.strokeRect(x, y, tileSize, tileSize);
+        ctx.beginPath();
+        ctx.moveTo(x + tileSize / 2, y);
+        ctx.lineTo(x + tileSize, y + tileSize / 2);
+        ctx.lineTo(x + tileSize / 2, y + tileSize);
+        ctx.lineTo(x, y + tileSize / 2);
+        ctx.closePath();
+        ctx.stroke();
+      }
+    }
+    
+    // 扇（左右）
+    drawSpanishFan(70, HEIGHT * 0.45, 30, 0.5);
+    drawSpanishFan(WIDTH - 70, HEIGHT * 0.45, 30, -0.5);
+    
+  } else if (style === 'pariscafe') {
+    // 🇫🇷 フランス: エッフェル塔（大きく中央）＋三色旗＋街灯
+    
+    // 三色旗（上部）
+    ctx.fillStyle = 'rgba(0, 50, 150, 0.2)';
+    ctx.fillRect(0, 0, WIDTH / 3, 60);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+    ctx.fillRect(WIDTH / 3, 0, WIDTH / 3, 60);
+    ctx.fillStyle = 'rgba(200, 30, 30, 0.2)';
+    ctx.fillRect(2 * WIDTH / 3, 0, WIDTH / 3, 60);
+    
+    // エッフェル塔（大きく・右側）
+    drawEiffelTower(WIDTH * 0.85, HEIGHT * 0.45, 60);
+    
+    // 街灯（左）
+    drawStreetLamp(80, HEIGHT * 0.5);
+    
+  } else if (style === 'bierhalle') {
+    // 🇩🇪 ドイツ: ハーフティンバー建築（ローテンブルク風）
+    
+    // 白い壁（建物全体）
+    ctx.fillStyle = 'rgba(220, 200, 175, 0.25)';
+    ctx.fillRect(0, 0, WIDTH, HEIGHT * 0.7);
+    
+    // 木の梁（黒い木組み）
+    ctx.fillStyle = 'rgba(40, 25, 15, 0.85)';
+    
+    // 縦の柱（4本）
+    const columns = [WIDTH * 0.1, WIDTH * 0.35, WIDTH * 0.65, WIDTH * 0.9];
+    columns.forEach(x => {
+      ctx.fillRect(x - 5, 0, 10, HEIGHT * 0.7);
+    });
+    
+    // 横の梁（3本）
+    const beamYs = [HEIGHT * 0.15, HEIGHT * 0.35, HEIGHT * 0.55];
+    beamYs.forEach(y => {
+      ctx.fillRect(0, y - 4, WIDTH, 8);
+    });
+    
+    // 斜めの梁（特徴的なハーフティンバー）
+    ctx.strokeStyle = 'rgba(40, 25, 15, 0.85)';
+    ctx.lineWidth = 8;
+    
+    // 各セルに斜め梁（X字またはY字）
+    for (let cx = 0; cx < 4; cx++) {
+      for (let cy = 0; cy < 3; cy++) {
+        const x1 = cx === 0 ? 0 : columns[cx - 1];
+        const x2 = cx === 3 ? WIDTH : columns[cx];
+        const y1 = cy === 0 ? 0 : beamYs[cy - 1];
+        const y2 = beamYs[cy];
+        
+        const cellW = x2 - x1;
+        const cellH = y2 - y1;
+        const cellCx = (x1 + x2) / 2;
+        const cellCy = (y1 + y2) / 2;
+        
+        // 上部HUDエリア（y < 170）は控えめに
+        if (y2 < 170) continue;
+        
+        // パターン変化（位置によって）
+        const pattern = (cx + cy) % 3;
+        
+        if (pattern === 0) {
+          // X字
+          ctx.beginPath();
+          ctx.moveTo(x1 + 8, y1 + 8);
+          ctx.lineTo(x2 - 8, y2 - 8);
+          ctx.moveTo(x2 - 8, y1 + 8);
+          ctx.lineTo(x1 + 8, y2 - 8);
+          ctx.stroke();
+        } else if (pattern === 1) {
+          // Y字（中央から外に）
+          ctx.beginPath();
+          ctx.moveTo(cellCx, y1 + 8);
+          ctx.lineTo(cellCx, cellCy);
+          ctx.lineTo(x1 + 8, y2 - 8);
+          ctx.moveTo(cellCx, cellCy);
+          ctx.lineTo(x2 - 8, y2 - 8);
+          ctx.stroke();
+        } else {
+          // 三角（人字型）
+          ctx.beginPath();
+          ctx.moveTo(x1 + 8, y2 - 8);
+          ctx.lineTo(cellCx, y1 + 8);
+          ctx.lineTo(x2 - 8, y2 - 8);
+          ctx.stroke();
+        }
+      }
+    }
+    
+    // 窓（中央エリアに3つ・ステンドグラス風）
+    drawGermanWindow(WIDTH * 0.22, HEIGHT * 0.45, 50);
+    drawGermanWindow(WIDTH * 0.78, HEIGHT * 0.45, 50);
+    
+    // 屋根の三角（最上部）
+    ctx.fillStyle = 'rgba(120, 50, 30, 0.4)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(WIDTH / 2, 50);
+    ctx.lineTo(WIDTH, 0);
+    ctx.closePath();
+    ctx.fill();
+    
+    // 床（石畳）
+    const floorGrad = ctx.createLinearGradient(0, HEIGHT * 0.7, 0, HEIGHT);
+    floorGrad.addColorStop(0, 'rgba(80, 70, 60, 0.5)');
+    floorGrad.addColorStop(1, 'rgba(50, 45, 40, 0.7)');
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, HEIGHT * 0.72, WIDTH, HEIGHT * 0.28);
+    
+    // 石畳の継ぎ目
+    ctx.strokeStyle = 'rgba(30, 25, 20, 0.4)';
+    ctx.lineWidth = 1;
+    for (let y = HEIGHT * 0.75; y < HEIGHT; y += 20) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(WIDTH, y);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 8; i++) {
+      const x = WIDTH * (i / 8) + (Math.sin(i) * 10);
+      ctx.beginPath();
+      ctx.moveTo(x, HEIGHT * 0.72);
+      ctx.lineTo(x, HEIGHT);
+      ctx.stroke();
+    }
+    
+  } else if (style === 'tuscany') {
+    // 🇮🇹 イタリア: トスカーナ風景（糸杉＋ぶどう＋月）
+    
+    // 糸杉のシルエット（左右）
+    drawCypress(60, HEIGHT * 0.5, 100);
+    drawCypress(WIDTH - 60, HEIGHT * 0.45, 110);
+    drawCypress(WIDTH * 0.15, HEIGHT * 0.55, 80);
+    
+    // ぶどうの蔓（上部）
+    ctx.strokeStyle = 'rgba(80, 50, 25, 0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 90);
+    ctx.bezierCurveTo(WIDTH * 0.3, 70, WIDTH * 0.7, 110, WIDTH, 80);
+    ctx.stroke();
+    
+    // ぶどうの実
+    for (let i = 0; i < 8; i++) {
+      const x = WIDTH * (0.1 + i * 0.1);
+      const y = 85 + Math.sin(i * 2) * 15;
+      ctx.fillStyle = 'rgba(110, 30, 60, 0.7)';
+      ctx.beginPath();
+      ctx.arc(x, y + 10, 5, 0, Math.PI * 2);
+      ctx.arc(x - 4, y + 16, 5, 0, Math.PI * 2);
+      ctx.arc(x + 4, y + 16, 5, 0, Math.PI * 2);
+      ctx.arc(x, y + 22, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    
+    // ぶどうの葉
+    ctx.fillStyle = 'rgba(40, 80, 30, 0.4)';
+    for (let i = 0; i < 4; i++) {
+      const x = WIDTH * (0.2 + i * 0.2);
+      ctx.beginPath();
+      ctx.ellipse(x, 88, 12, 8, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    
+  } else if (style === 'carnaval') {
+    // 🇧🇷 ブラジル: カーニバルの色彩＋椰子の葉＋星
+    
+    // 色とりどりのリボン（流れる、4本）
+    const ribbonColors = [
+      'rgba(255, 220, 30, 0.3)',  // 黄
+      'rgba(20, 80, 40, 0.3)',     // 緑
+      'rgba(0, 100, 200, 0.3)',    // 青
+      'rgba(255, 100, 50, 0.3)',   // オレンジ
+    ];
+    
+    ribbonColors.forEach((color, i) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(0, HEIGHT * (0.15 + i * 0.06));
+      ctx.bezierCurveTo(
+        WIDTH * 0.3, HEIGHT * (0.1 + i * 0.06) + Math.sin(STATE.time + i) * 15,
+        WIDTH * 0.7, HEIGHT * (0.2 + i * 0.06) + Math.cos(STATE.time + i) * 15,
+        WIDTH, HEIGHT * (0.15 + i * 0.06)
+      );
+      ctx.stroke();
+    });
+    
+    // 椰子の葉（左右）
+    drawPalmLeaf(0, HEIGHT * 0.4, 'right');
+    drawPalmLeaf(WIDTH, HEIGHT * 0.45, 'left');
+    
+    // 星（カーニバルのキラめき）
+    for (let i = 0; i < 12; i++) {
+      const sx = (Math.sin(i * 3.7) + 1) * WIDTH / 2;
+      const sy = HEIGHT * 0.05 + (i % 4) * 30;
+      ctx.fillStyle = `rgba(255, 220, 30, ${0.4 + Math.sin(STATE.time * 2 + i) * 0.3})`;
+      drawStar(sx, sy, 4, 5);
+    }
+    
+  } else if (style === 'kremlin') {
+    // 🇷🇺 ロシア: クレムリン宮殿＋雪
+    
+    // クレムリンのシルエット（大きく、特徴的なドーム）
+    ctx.fillStyle = 'rgba(30, 50, 90, 0.5)';
+    
+    // 中央のドーム（聖ワシリイ大聖堂風）
+    drawKremlinTower(WIDTH / 2, 100, 35, 'rgba(120, 40, 50, 0.4)');
+    drawKremlinTower(WIDTH * 0.3, 110, 28, 'rgba(40, 80, 120, 0.4)');
+    drawKremlinTower(WIDTH * 0.7, 110, 28, 'rgba(60, 100, 50, 0.4)');
+    drawKremlinTower(WIDTH * 0.15, 120, 22, 'rgba(100, 60, 80, 0.4)');
+    drawKremlinTower(WIDTH * 0.85, 120, 22, 'rgba(80, 80, 110, 0.4)');
+    
+    // 雪が降る（多く・大きく）
+    for (let i = 0; i < 60; i++) {
+      const sx = (Math.sin(i * 5.3) + 1) * WIDTH / 2 + Math.cos(STATE.time + i) * 5;
+      const sy = ((STATE.time * 30 + i * 25) % HEIGHT);
+      const size = 1 + (i % 3);
+      ctx.fillStyle = `rgba(220, 230, 245, ${0.4 + (i % 3) * 0.2})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    
+  } else if (style === 'desert') {
+    // 🇸🇦 サウジ: モスク＋砂漠＋月
+    
+    // 砂漠の地平線（暖かいグラデ）
+    const horizonGrad = ctx.createLinearGradient(0, HEIGHT * 0.25, 0, HEIGHT * 0.65);
+    horizonGrad.addColorStop(0, 'rgba(255, 180, 80, 0.2)');
+    horizonGrad.addColorStop(0.5, 'rgba(220, 130, 60, 0.1)');
+    horizonGrad.addColorStop(1, 'rgba(150, 80, 30, 0)');
+    ctx.fillStyle = horizonGrad;
+    ctx.fillRect(0, HEIGHT * 0.25, WIDTH, HEIGHT * 0.4);
+    
+    // モスクのシルエット（中央・左右）
+    drawMosque(WIDTH / 2, HEIGHT * 0.55, 60);
+    drawMosque(WIDTH * 0.2, HEIGHT * 0.6, 40);
+    drawMosque(WIDTH * 0.8, HEIGHT * 0.6, 40);
+    
+    // 砂丘
+    ctx.fillStyle = 'rgba(120, 80, 40, 0.4)';
+    ctx.beginPath();
+    ctx.moveTo(0, HEIGHT * 0.65);
+    ctx.bezierCurveTo(WIDTH * 0.3, HEIGHT * 0.6, WIDTH * 0.5, HEIGHT * 0.7, WIDTH * 0.7, HEIGHT * 0.62);
+    ctx.bezierCurveTo(WIDTH * 0.85, HEIGHT * 0.58, WIDTH, HEIGHT * 0.65, WIDTH, HEIGHT * 0.7);
+    ctx.lineTo(WIDTH, HEIGHT * 0.7);
+    ctx.lineTo(0, HEIGHT * 0.7);
+    ctx.closePath();
+    ctx.fill();
+    
+    // 三日月（左上）
+    const crescentX = WIDTH * 0.12;
+    const crescentY = HEIGHT * 0.15;
+    ctx.fillStyle = 'rgba(255, 240, 200, 0.7)';
+    ctx.beginPath();
+    ctx.arc(crescentX, crescentY, 25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(70, 50, 20, 1)';
+    ctx.beginPath();
+    ctx.arc(crescentX + 8, crescentY - 3, 22, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 星（背景）
+    for (let i = 0; i < 15; i++) {
+      const sx = (Math.sin(i * 7.2) + 1) * WIDTH / 2;
+      const sy = HEIGHT * 0.05 + (i % 4) * 20;
+      ctx.fillStyle = `rgba(255, 240, 200, ${0.6 + Math.sin(STATE.time * 3 + i) * 0.2})`;
+      drawStar(sx, sy, 3, 5);
+    }
+    
+  } else if (style === 'temple') {
+    // 🇮🇳 インド: タージマハル＋ランプ＋マンダラ
+    
+    // タージマハル風シルエット（中央・大きく）
+    drawTajMahal(WIDTH / 2, HEIGHT * 0.4, 80);
+    
+    // ランプ（左右・炎付き）
+    for (let i = 0; i < 2; i++) {
+      const x = i === 0 ? 60 : WIDTH - 60;
+      
+      // 光の輪
+      const lampGrad = ctx.createRadialGradient(x, HEIGHT * 0.5, 0, x, HEIGHT * 0.5, 60);
+      lampGrad.addColorStop(0, 'rgba(255, 165, 50, 0.5)');
+      lampGrad.addColorStop(0.5, 'rgba(230, 130, 30, 0.2)');
+      lampGrad.addColorStop(1, 'rgba(230, 130, 30, 0)');
+      ctx.fillStyle = lampGrad;
+      ctx.beginPath();
+      ctx.arc(x, HEIGHT * 0.5, 60, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // ランプ本体（大きく）
+      ctx.fillStyle = 'rgba(200, 130, 50, 0.8)';
+      ctx.beginPath();
+      ctx.ellipse(x, HEIGHT * 0.55, 18, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // 炎（揺らぎ）
+      const flameY = HEIGHT * 0.55 - 12 + Math.sin(STATE.time * 4 + i) * 2;
+      ctx.fillStyle = 'rgba(255, 200, 80, 0.9)';
+      ctx.beginPath();
+      ctx.ellipse(x, flameY, 4, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 150, 50, 0.7)';
+      ctx.beginPath();
+      ctx.ellipse(x, flameY - 3, 2, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    
+    // マンダラ模様（大きく薄く中央）
+    ctx.strokeStyle = 'rgba(240, 140, 50, 0.15)';
+    ctx.lineWidth = 1;
+    const cx = WIDTH / 2;
+    const cy = HEIGHT * 0.2;
+    for (let layer = 0; layer < 3; layer++) {
+      const radius = 30 + layer * 15;
+      const points = 12 + layer * 4;
+      ctx.beginPath();
+      for (let i = 0; i <= points; i++) {
+        const angle = (i / points) * Math.PI * 2;
+        const x = cx + Math.cos(angle) * radius;
+        const y = cy + Math.sin(angle) * radius;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    
+    // 蓮の花（中央下）
+    drawLotus(cx, HEIGHT * 0.18, 15);
+  }
+  
+  ctx.restore();
+}
+
+// ============================================
+// 各種装飾の描画関数
+// ============================================
+
+// 日本の提灯
+function drawJapaneseLantern(x, y, size) {
+  // 光輪
+  const glowGrad = ctx.createRadialGradient(x, y, 0, x, y, size * 2);
+  glowGrad.addColorStop(0, 'rgba(255, 180, 80, 0.4)');
+  glowGrad.addColorStop(0.5, 'rgba(220, 100, 50, 0.15)');
+  glowGrad.addColorStop(1, 'rgba(220, 100, 50, 0)');
+  ctx.fillStyle = glowGrad;
+  ctx.beginPath();
+  ctx.arc(x, y, size * 2, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // 紐
+  ctx.strokeStyle = 'rgba(80, 40, 20, 0.7)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x, 0);
+  ctx.lineTo(x, y - size * 0.7);
+  ctx.stroke();
+  
+  // 提灯（赤・楕円）
+  ctx.fillStyle = 'rgba(200, 50, 40, 0.8)';
+  ctx.beginPath();
+  ctx.ellipse(x, y, size * 0.6, size * 0.7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // 上下の縁（黒）
+  ctx.fillStyle = 'rgba(40, 20, 10, 0.9)';
+  ctx.fillRect(x - size * 0.5, y - size * 0.7, size, size * 0.1);
+  ctx.fillRect(x - size * 0.5, y + size * 0.6, size, size * 0.1);
+  
+  // 縦線
+  ctx.strokeStyle = 'rgba(255, 200, 50, 0.5)';
+  ctx.lineWidth = 0.6;
+  for (let i = -3; i <= 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(x + i * size * 0.08, y - size * 0.6);
+    ctx.lineTo(x + i * size * 0.08, y + size * 0.6);
+    ctx.stroke();
+  }
+  
+  // 文字「酒」
+  ctx.save();
+  ctx.fillStyle = 'rgba(40, 20, 10, 0.7)';
+  ctx.font = `bold ${size * 0.4}px serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('酒', x, y);
+  ctx.restore();
+}
+
+// 桜の枝
+function drawSakuraBranch(startX, startY, direction) {
+  const dir = direction === 'right' ? 1 : -1;
+  
+  // 枝
+  ctx.strokeStyle = 'rgba(60, 40, 30, 0.7)';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(startX, startY);
+  ctx.bezierCurveTo(
+    startX + dir * 80, startY + 20,
+    startX + dir * 150, startY + 5,
+    startX + dir * 220, startY + 30
+  );
+  ctx.stroke();
+  
+  // 桜の花
+  for (let i = 0; i < 8; i++) {
+    const t = i / 8;
+    const fx = startX + dir * (40 + t * 180);
+    const fy = startY + 15 + Math.sin(i * 1.5) * 15;
+    
+    // 花びら5枚
+    ctx.fillStyle = 'rgba(255, 200, 220, 0.7)';
+    for (let p = 0; p < 5; p++) {
+      const angle = (p / 5) * Math.PI * 2;
+      const px = fx + Math.cos(angle) * 4;
+      const py = fy + Math.sin(angle) * 4;
+      ctx.beginPath();
+      ctx.arc(px, py, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 中心
+    ctx.fillStyle = 'rgba(255, 240, 100, 0.8)';
+    ctx.beginPath();
+    ctx.arc(fx, fy, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// 星
+function drawStar(x, y, size, points) {
+  ctx.beginPath();
+  for (let i = 0; i < points * 2; i++) {
+    const angle = (i / (points * 2)) * Math.PI * 2 - Math.PI / 2;
+    const r = (i % 2 === 0) ? size : size * 0.4;
+    const px = x + Math.cos(angle) * r;
+    const py = y + Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+// 改良版中国提灯
+function drawChineseLantern2(x, y, size) {
+  // 光輪
+  const glowGrad = ctx.createRadialGradient(x, y, 0, x, y, size * 1.8);
+  glowGrad.addColorStop(0, 'rgba(255, 100, 80, 0.5)');
+  glowGrad.addColorStop(0.5, 'rgba(200, 50, 40, 0.2)');
+  glowGrad.addColorStop(1, 'rgba(200, 50, 40, 0)');
+  ctx.fillStyle = glowGrad;
+  ctx.beginPath();
+  ctx.arc(x, y, size * 1.8, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // 紐
+  ctx.strokeStyle = 'rgba(180, 130, 50, 0.7)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x, 0);
+  ctx.lineTo(x, y - size * 0.7);
+  ctx.stroke();
+  
+  // 提灯本体（深紅）
+  ctx.fillStyle = 'rgba(180, 30, 30, 0.85)';
+  ctx.beginPath();
+  ctx.ellipse(x, y, size * 0.7, size * 0.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // 上下の金の縁
+  ctx.fillStyle = 'rgba(255, 200, 50, 0.8)';
+  ctx.fillRect(x - size * 0.6, y - size * 0.6, size * 1.2, size * 0.12);
+  ctx.fillRect(x - size * 0.6, y + size * 0.5, size * 1.2, size * 0.12);
+  
+  // 縦線
+  ctx.strokeStyle = 'rgba(255, 200, 50, 0.5)';
+  ctx.lineWidth = 0.8;
+  for (let i = -3; i <= 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(x + i * size * 0.1, y - size * 0.5);
+    ctx.lineTo(x + i * size * 0.1, y + size * 0.5);
+    ctx.stroke();
+  }
+  
+  // 下のタッセル
+  ctx.strokeStyle = 'rgba(255, 200, 50, 0.7)';
+  ctx.lineWidth = 1.5;
+  for (let i = -2; i <= 2; i++) {
+    ctx.beginPath();
+    ctx.moveTo(x + i * 3, y + size * 0.6);
+    ctx.lineTo(x + i * 4, y + size * 0.85);
+    ctx.stroke();
+  }
+}
+
+// 梅の花（中国）
+function drawPlumBlossom(x, y, size) {
+  for (let i = 0; i < 5; i++) {
+    const angle = (i / 5) * Math.PI * 2 - Math.PI / 2;
+    const px = x + Math.cos(angle) * size * 0.3;
+    const py = y + Math.sin(angle) * size * 0.3;
+    ctx.beginPath();
+    ctx.arc(px, py, size * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// 太極（韓国）
+function drawTaegeuk(x, y, size) {
+  // 外円（金）
+  ctx.strokeStyle = 'rgba(180, 150, 80, 0.5)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(x, y, size, 0, Math.PI * 2);
+  ctx.stroke();
+  
+  // 上半分（赤）
+  ctx.fillStyle = 'rgba(180, 30, 40, 0.4)';
+  ctx.beginPath();
+  ctx.arc(x, y, size * 0.8, Math.PI, 0);
+  ctx.arc(x - size * 0.4, y, size * 0.4, 0, Math.PI, true);
+  ctx.arc(x + size * 0.4, y, size * 0.4, Math.PI, 0);
+  ctx.fill();
+  
+  // 下半分（青）
+  ctx.fillStyle = 'rgba(30, 60, 150, 0.4)';
+  ctx.beginPath();
+  ctx.arc(x, y, size * 0.8, 0, Math.PI);
+  ctx.arc(x + size * 0.4, y, size * 0.4, Math.PI, 0, true);
+  ctx.arc(x - size * 0.4, y, size * 0.4, 0, Math.PI);
+  ctx.fill();
+}
+
+// スペインの扇
+function drawSpanishFan(x, y, size, rotation) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rotation);
+  
+  // 扇の骨（放射状）
+  ctx.strokeStyle = 'rgba(200, 50, 50, 0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.fillStyle = 'rgba(230, 100, 60, 0.3)';
+  
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, size, -Math.PI * 0.4, Math.PI * 0.4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  
+  // 骨の線
+  for (let i = -4; i <= 4; i++) {
+    const angle = (i / 4) * Math.PI * 0.4;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(angle) * size, Math.sin(angle) * size);
+    ctx.stroke();
+  }
+  
+  ctx.restore();
+}
+
+// エッフェル塔
+function drawEiffelTower(x, y, h) {
+  ctx.fillStyle = 'rgba(130, 80, 160, 0.5)';
+  
+  // 4段の構造
+  ctx.beginPath();
+  // 底部（広い）
+  ctx.moveTo(x - h * 0.4, y + h * 0.5);
+  ctx.lineTo(x - h * 0.3, y + h * 0.1);
+  ctx.lineTo(x - h * 0.2, y - h * 0.15);
+  ctx.lineTo(x - h * 0.1, y - h * 0.35);
+  ctx.lineTo(x - h * 0.04, y - h * 0.5);
+  // 先端
+  ctx.lineTo(x, y - h * 0.55);
+  ctx.lineTo(x + h * 0.04, y - h * 0.5);
+  ctx.lineTo(x + h * 0.1, y - h * 0.35);
+  ctx.lineTo(x + h * 0.2, y - h * 0.15);
+  ctx.lineTo(x + h * 0.3, y + h * 0.1);
+  ctx.lineTo(x + h * 0.4, y + h * 0.5);
+  ctx.closePath();
+  ctx.fill();
+  
+  // 横の梁（3段）
+  ctx.strokeStyle = 'rgba(130, 80, 160, 0.4)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 3; i++) {
+    const ly = y + h * (0.1 - i * 0.25);
+    const lw = h * (0.3 - i * 0.1);
+    ctx.beginPath();
+    ctx.moveTo(x - lw, ly);
+    ctx.lineTo(x + lw, ly);
+    ctx.stroke();
+  }
+  
+  // 頂上の旗
+  ctx.fillStyle = 'rgba(180, 130, 200, 0.5)';
+  ctx.beginPath();
+  ctx.moveTo(x, y - h * 0.55);
+  ctx.lineTo(x + 6, y - h * 0.5);
+  ctx.lineTo(x, y - h * 0.45);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// 街灯
+function drawStreetLamp(x, y) {
+  // 柱
+  ctx.fillStyle = 'rgba(60, 50, 70, 0.5)';
+  ctx.fillRect(x - 1.5, y, 3, 80);
+  
+  // ランプ部分
+  ctx.fillStyle = 'rgba(40, 30, 50, 0.6)';
+  ctx.beginPath();
+  ctx.ellipse(x, y - 5, 8, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // 光
+  const lampGrad = ctx.createRadialGradient(x, y - 5, 0, x, y - 5, 50);
+  lampGrad.addColorStop(0, 'rgba(255, 240, 180, 0.4)');
+  lampGrad.addColorStop(0.5, 'rgba(200, 170, 100, 0.15)');
+  lampGrad.addColorStop(1, 'rgba(200, 170, 100, 0)');
+  ctx.fillStyle = lampGrad;
+  ctx.beginPath();
+  ctx.arc(x, y - 5, 50, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// プレッツェル（ドイツ）
+function drawPretzel(x, y, size) {
+  ctx.strokeStyle = 'rgba(180, 110, 50, 0.6)';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  
+  // プレッツェルの形（複雑なノット）
+  ctx.beginPath();
+  // 左の輪
+  ctx.arc(x - size * 0.4, y, size * 0.35, Math.PI * 0.3, Math.PI * 1.8);
+  // 右の輪
+  ctx.moveTo(x + size * 0.05, y);
+  ctx.arc(x + size * 0.4, y, size * 0.35, Math.PI * 1.2, -Math.PI * 0.3);
+  // 下のループ
+  ctx.moveTo(x - size * 0.2, y - size * 0.15);
+  ctx.bezierCurveTo(x, y + size * 0.3, x, y + size * 0.3, x + size * 0.2, y - size * 0.15);
+  ctx.stroke();
+  
+  // 塩粒
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+  for (let i = 0; i < 5; i++) {
+    const sx = x + (Math.random() - 0.5) * size * 1.2;
+    const sy = y + (Math.random() - 0.5) * size * 0.5;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// 糸杉（イタリア）
+function drawCypress(x, y, h) {
+  ctx.fillStyle = 'rgba(20, 50, 25, 0.6)';
+  ctx.beginPath();
+  ctx.moveTo(x, y - h);
+  ctx.bezierCurveTo(x - h * 0.15, y - h * 0.7, x - h * 0.18, y - h * 0.3, x - h * 0.1, y);
+  ctx.lineTo(x + h * 0.1, y);
+  ctx.bezierCurveTo(x + h * 0.18, y - h * 0.3, x + h * 0.15, y - h * 0.7, x, y - h);
+  ctx.closePath();
+  ctx.fill();
+  
+  // 幹
+  ctx.fillStyle = 'rgba(50, 30, 15, 0.7)';
+  ctx.fillRect(x - 2, y, 4, 10);
+}
+
+// 椰子の葉（ブラジル）
+function drawPalmLeaf(x, y, direction) {
+  const dir = direction === 'right' ? 1 : -1;
+  
+  // 葉の中心線
+  ctx.strokeStyle = 'rgba(40, 100, 50, 0.5)';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo(x + dir * 80, y - 20, x + dir * 150, y - 40);
+  ctx.stroke();
+  
+  // 葉の小片（複数）
+  ctx.strokeStyle = 'rgba(50, 120, 60, 0.5)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 12; i++) {
+    const t = (i + 1) / 12;
+    const bx = x + dir * 150 * t;
+    const by = y - 40 * t;
+    
+    // 上の葉
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx + dir * 5, by - 30);
+    ctx.stroke();
+    
+    // 下の葉
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx + dir * 5, by + 25);
+    ctx.stroke();
+  }
+}
+
+// クレムリンの塔
+function drawKremlinTower(x, y, size, color) {
+  // 本体
+  ctx.fillStyle = color;
+  ctx.fillRect(x - size * 0.3, y, size * 0.6, size * 1.2);
+  
+  // 玉ねぎドーム
+  ctx.beginPath();
+  ctx.moveTo(x - size * 0.4, y);
+  ctx.bezierCurveTo(x - size * 0.5, y - size * 0.3, x - size * 0.4, y - size * 0.6, x, y - size * 0.7);
+  ctx.bezierCurveTo(x + size * 0.4, y - size * 0.6, x + size * 0.5, y - size * 0.3, x + size * 0.4, y);
+  ctx.closePath();
+  ctx.fill();
+  
+  // 頂上の十字（金）
+  ctx.fillStyle = 'rgba(255, 200, 50, 0.8)';
+  ctx.fillRect(x - 0.5, y - size * 0.85, 1, size * 0.15);
+  ctx.fillRect(x - size * 0.05, y - size * 0.8, size * 0.1, 1);
+  
+  // ストライプ
+  ctx.strokeStyle = 'rgba(255, 220, 100, 0.4)';
+  ctx.lineWidth = 0.8;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.arc(x, y - size * 0.35, size * 0.4, Math.PI + i * 0.5, Math.PI + i * 0.5 + 0.4);
+    ctx.stroke();
+  }
+}
+
+// モスク（サウジ）
+function drawMosque(x, y, size) {
+  // ミナレット（2本）
+  ctx.fillStyle = 'rgba(100, 70, 30, 0.5)';
+  ctx.fillRect(x - size * 0.7, y - size * 0.8, size * 0.1, size * 0.7);
+  ctx.fillRect(x + size * 0.6, y - size * 0.8, size * 0.1, size * 0.7);
+  
+  // ミナレットの先端
+  ctx.beginPath();
+  ctx.moveTo(x - size * 0.7, y - size * 0.85);
+  ctx.lineTo(x - size * 0.65, y - size * 1);
+  ctx.lineTo(x - size * 0.6, y - size * 0.85);
+  ctx.closePath();
+  ctx.fill();
+  
+  ctx.beginPath();
+  ctx.moveTo(x + size * 0.6, y - size * 0.85);
+  ctx.lineTo(x + size * 0.65, y - size * 1);
+  ctx.lineTo(x + size * 0.7, y - size * 0.85);
+  ctx.closePath();
+  ctx.fill();
+  
+  // 本体（四角）
+  ctx.fillStyle = 'rgba(140, 100, 50, 0.5)';
+  ctx.fillRect(x - size * 0.5, y - size * 0.4, size, size * 0.4);
+  
+  // 大ドーム（中央）
+  ctx.beginPath();
+  ctx.arc(x, y - size * 0.4, size * 0.4, Math.PI, 0);
+  ctx.fill();
+  
+  // 三日月（ドームの上）
+  ctx.fillStyle = 'rgba(255, 200, 50, 0.7)';
+  ctx.beginPath();
+  ctx.arc(x, y - size * 0.85, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(120, 80, 30, 1)';
+  ctx.beginPath();
+  ctx.arc(x + 1.5, y - size * 0.87, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// タージマハル（インド）
+function drawTajMahal(x, y, size) {
+  ctx.fillStyle = 'rgba(220, 200, 170, 0.4)';
+  
+  // 4つのミナレット
+  const minPositions = [
+    { dx: -size * 0.9 }, { dx: -size * 0.5 },
+    { dx: size * 0.5 }, { dx: size * 0.9 }
+  ];
+  minPositions.forEach(p => {
+    ctx.fillRect(x + p.dx - 3, y - size * 0.4, 6, size * 0.7);
+    // 先端
+    ctx.beginPath();
+    ctx.arc(x + p.dx, y - size * 0.45, 5, Math.PI, 0);
+    ctx.fill();
+  });
+  
+  // 本体（中央の建物）
+  ctx.fillRect(x - size * 0.45, y - size * 0.1, size * 0.9, size * 0.4);
+  
+  // 大ドーム（中央）
+  ctx.beginPath();
+  ctx.arc(x, y - size * 0.1, size * 0.3, Math.PI, 0);
+  ctx.fill();
+  
+  // ドーム頂上
+  ctx.beginPath();
+  ctx.moveTo(x, y - size * 0.4);
+  ctx.lineTo(x - 3, y - size * 0.5);
+  ctx.lineTo(x, y - size * 0.6);
+  ctx.lineTo(x + 3, y - size * 0.5);
+  ctx.closePath();
+  ctx.fill();
+  
+  // 小ドーム（左右）
+  ctx.beginPath();
+  ctx.arc(x - size * 0.3, y - size * 0.1, size * 0.15, Math.PI, 0);
+  ctx.arc(x + size * 0.3, y - size * 0.1, size * 0.15, Math.PI, 0);
+  ctx.fill();
+  
+  // アーチ（中央扉）
+  ctx.fillStyle = 'rgba(120, 90, 60, 0.5)';
+  ctx.beginPath();
+  ctx.arc(x, y + size * 0.05, size * 0.12, Math.PI, 0);
+  ctx.fillRect(x - size * 0.12, y + size * 0.05, size * 0.24, size * 0.2);
+  ctx.fill();
+}
+
+// ===========================================
+// ドイツの装飾
+// ===========================================
+
+// ビアジョッキ（本物のドイツビアジョッキ）
+function drawBeerStein(x, y, size) {
+  // 光輪
+  const glowGrad = ctx.createRadialGradient(x, y, 0, x, y, size * 1.5);
+  glowGrad.addColorStop(0, 'rgba(255, 200, 80, 0.3)');
+  glowGrad.addColorStop(1, 'rgba(240, 195, 15, 0)');
+  ctx.fillStyle = glowGrad;
+  ctx.beginPath();
+  ctx.arc(x, y, size * 1.5, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // === ジョッキ本体（円柱状・透明感あるガラス）===
+  const bodyTop = y - size * 0.8;
+  const bodyBottom = y + size * 0.85;
+  const bodyWidth = size * 1.1;
+  
+  // 背面（暗い）
+  ctx.fillStyle = 'rgba(100, 80, 50, 0.4)';
+  ctx.beginPath();
+  ctx.moveTo(x - bodyWidth / 2, bodyTop);
+  ctx.lineTo(x - bodyWidth / 2, bodyBottom);
+  ctx.bezierCurveTo(x - bodyWidth / 2, bodyBottom + 5, x + bodyWidth / 2, bodyBottom + 5, x + bodyWidth / 2, bodyBottom);
+  ctx.lineTo(x + bodyWidth / 2, bodyTop);
+  ctx.closePath();
+  ctx.fill();
+  
+  // ビール（中身・琥珀色、グラデーション）
+  const beerGrad = ctx.createLinearGradient(x, bodyTop, x, bodyBottom);
+  beerGrad.addColorStop(0, 'rgba(255, 220, 130, 0.9)');
+  beerGrad.addColorStop(0.5, 'rgba(220, 165, 55, 0.95)');
+  beerGrad.addColorStop(1, 'rgba(140, 90, 25, 0.95)');
+  ctx.fillStyle = beerGrad;
+  ctx.beginPath();
+  ctx.moveTo(x - bodyWidth / 2 + 3, bodyTop + 8);  // 泡の下から
+  ctx.lineTo(x - bodyWidth / 2 + 3, bodyBottom - 3);
+  ctx.bezierCurveTo(x - bodyWidth / 2 + 3, bodyBottom + 2, x + bodyWidth / 2 - 3, bodyBottom + 2, x + bodyWidth / 2 - 3, bodyBottom - 3);
+  ctx.lineTo(x + bodyWidth / 2 - 3, bodyTop + 8);
+  ctx.closePath();
+  ctx.fill();
+  
+  // 泡（クリーミーな白い泡、上部に厚く）
+  ctx.fillStyle = 'rgba(255, 252, 240, 0.95)';
+  ctx.beginPath();
+  // 泡の上端（ふわふわした形）
+  ctx.moveTo(x - bodyWidth / 2 + 2, bodyTop + 2);
+  ctx.bezierCurveTo(
+    x - bodyWidth / 4, bodyTop - 8,
+    x + bodyWidth / 4, bodyTop - 5,
+    x + bodyWidth / 2 - 2, bodyTop + 2
+  );
+  // 右側
+  ctx.lineTo(x + bodyWidth / 2 - 2, bodyTop + 10);
+  // 下端（液体との境界、波打つ）
+  ctx.bezierCurveTo(
+    x + bodyWidth / 4, bodyTop + 8,
+    x - bodyWidth / 4, bodyTop + 14,
+    x - bodyWidth / 2 + 2, bodyTop + 10
+  );
+  ctx.closePath();
+  ctx.fill();
+  
+  // 泡の粒（円形）
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  const bubblePositions = [
+    { dx: -size * 0.3, dy: -size * 0.7, r: 3 },
+    { dx: -size * 0.1, dy: -size * 0.75, r: 4 },
+    { dx: size * 0.2, dy: -size * 0.7, r: 3.5 },
+    { dx: size * 0.35, dy: -size * 0.65, r: 2.5 },
+    { dx: -size * 0.4, dy: -size * 0.6, r: 2 },
+  ];
+  bubblePositions.forEach(p => {
+    ctx.beginPath();
+    ctx.arc(x + p.dx, y + p.dy, p.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  
+  // === 取っ手（右側、はっきり大きく）===
+  ctx.strokeStyle = 'rgba(160, 130, 90, 0.85)';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x + bodyWidth / 2 - 2, bodyTop + size * 0.3);
+  ctx.bezierCurveTo(
+    x + bodyWidth / 2 + size * 0.5, bodyTop + size * 0.3,
+    x + bodyWidth / 2 + size * 0.55, y + size * 0.4,
+    x + bodyWidth / 2 - 2, y + size * 0.4
+  );
+  ctx.stroke();
+  
+  // 取っ手の内側（穴）
+  ctx.strokeStyle = 'rgba(70, 55, 35, 0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x + bodyWidth / 2 + 1, bodyTop + size * 0.35);
+  ctx.bezierCurveTo(
+    x + bodyWidth / 2 + size * 0.35, bodyTop + size * 0.35,
+    x + bodyWidth / 2 + size * 0.4, y + size * 0.35,
+    x + bodyWidth / 2 + 1, y + size * 0.35
+  );
+  ctx.stroke();
+  
+  // === ジョッキの縁（上）===
+  ctx.strokeStyle = 'rgba(120, 100, 80, 0.85)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(x, bodyTop, bodyWidth / 2, size * 0.1, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  
+  // === 左側のハイライト（ガラスの反射）===
+  ctx.fillStyle = 'rgba(255, 255, 240, 0.4)';
+  ctx.beginPath();
+  ctx.ellipse(x - bodyWidth * 0.35, y - size * 0.1, size * 0.07, size * 0.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // === 底の影 ===
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+  ctx.beginPath();
+  ctx.ellipse(x, bodyBottom + 5, bodyWidth / 2 + 3, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// ビアジョッキ（古いバージョン削除）
+function drawBeerStein_OLD(x, y, size) {
+  // 光輪
+  const glowGrad = ctx.createRadialGradient(x, y, 0, x, y, size * 1.5);
+  glowGrad.addColorStop(0, 'rgba(255, 200, 80, 0.3)');
+  glowGrad.addColorStop(1, 'rgba(240, 195, 15, 0)');
+  ctx.fillStyle = glowGrad;
+  ctx.beginPath();
+  ctx.arc(x, y, size * 1.5, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // ジョッキ本体（陶器の感じ・グレー）
+  ctx.fillStyle = 'rgba(180, 160, 130, 0.85)';
+  ctx.beginPath();
+  ctx.moveTo(x - size * 0.5, y - size * 0.7);
+  ctx.lineTo(x - size * 0.5, y + size * 0.8);
+  ctx.bezierCurveTo(x - size * 0.5, y + size * 0.9, x + size * 0.5, y + size * 0.9, x + size * 0.5, y + size * 0.8);
+  ctx.lineTo(x + size * 0.5, y - size * 0.7);
+  ctx.closePath();
+  ctx.fill();
+  
+  // ジョッキの取っ手（右側）
+  ctx.strokeStyle = 'rgba(180, 160, 130, 0.85)';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(x + size * 0.5, y - size * 0.4);
+  ctx.bezierCurveTo(x + size * 1, y - size * 0.4, x + size * 1, y + size * 0.4, x + size * 0.5, y + size * 0.4);
+  ctx.stroke();
+  
+  // ビール（中に琥珀色）
+  ctx.fillStyle = 'rgba(220, 165, 55, 0.85)';
+  ctx.beginPath();
+  ctx.moveTo(x - size * 0.4, y - size * 0.4);
+  ctx.lineTo(x - size * 0.4, y + size * 0.65);
+  ctx.bezierCurveTo(x - size * 0.4, y + size * 0.75, x + size * 0.4, y + size * 0.75, x + size * 0.4, y + size * 0.65);
+  ctx.lineTo(x + size * 0.4, y - size * 0.4);
+  ctx.closePath();
+  ctx.fill();
+  
+  // ビールの泡（上部）
+  ctx.fillStyle = 'rgba(255, 250, 230, 0.95)';
+  ctx.beginPath();
+  ctx.ellipse(x, y - size * 0.4, size * 0.4, size * 0.15, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // 泡の粒
+  ctx.fillStyle = 'rgba(255, 255, 250, 0.8)';
+  for (let i = 0; i < 4; i++) {
+    const bx = x - size * 0.3 + i * size * 0.2;
+    const by = y - size * 0.45 - (i % 2) * 3;
+    ctx.beginPath();
+    ctx.arc(bx, by, 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  
+  // ジョッキの縁（上）
+  ctx.strokeStyle = 'rgba(120, 100, 80, 0.7)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(x, y - size * 0.7, size * 0.5, size * 0.1, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  
+  // ハイライト（左側に白い反射）
+  ctx.fillStyle = 'rgba(255, 255, 240, 0.4)';
+  ctx.beginPath();
+  ctx.ellipse(x - size * 0.3, y - size * 0.1, size * 0.08, size * 0.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// プレッツェルver2（よりわかりやすく）
+function drawPretzel2(x, y, size) {
+  // 光
+  const glowGrad = ctx.createRadialGradient(x, y, 0, x, y, size * 1.3);
+  glowGrad.addColorStop(0, 'rgba(255, 200, 80, 0.2)');
+  glowGrad.addColorStop(1, 'rgba(240, 195, 15, 0)');
+  ctx.fillStyle = glowGrad;
+  ctx.beginPath();
+  ctx.arc(x, y, size * 1.3, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // プレッツェルの形（ハート型風）
+  ctx.strokeStyle = 'rgba(140, 80, 30, 0.85)';
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  
+  // 左下から右上への弧
+  ctx.beginPath();
+  ctx.arc(x - size * 0.35, y - size * 0.1, size * 0.4, Math.PI * 0.3, Math.PI * 1.8);
+  ctx.stroke();
+  
+  // 右下から左上への弧
+  ctx.beginPath();
+  ctx.arc(x + size * 0.35, y - size * 0.1, size * 0.4, Math.PI * 1.2, -Math.PI * 0.3);
+  ctx.stroke();
+  
+  // 真ん中の交差部分（下方向にぶら下がる）
+  ctx.beginPath();
+  ctx.moveTo(x - size * 0.15, y + size * 0.1);
+  ctx.bezierCurveTo(
+    x - size * 0.05, y + size * 0.35,
+    x + size * 0.05, y + size * 0.35,
+    x + size * 0.15, y + size * 0.1
+  );
+  ctx.stroke();
+  
+  // 内側のハイライト
+  ctx.strokeStyle = 'rgba(200, 130, 60, 0.5)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(x - size * 0.35, y - size * 0.1, size * 0.4, Math.PI * 0.4, Math.PI * 1.7);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x + size * 0.35, y - size * 0.1, size * 0.4, Math.PI * 1.3, -Math.PI * 0.4);
+  ctx.stroke();
+  
+  // 塩粒
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  const saltPositions = [
+    { dx: -size * 0.3, dy: -size * 0.25 },
+    { dx: -size * 0.15, dy: -size * 0.45 },
+    { dx: size * 0.05, dy: -size * 0.35 },
+    { dx: size * 0.3, dy: -size * 0.2 },
+    { dx: -size * 0.1, dy: size * 0.2 },
+    { dx: size * 0.1, dy: size * 0.25 },
+  ];
+  saltPositions.forEach(p => {
+    ctx.beginPath();
+    ctx.arc(x + p.dx, y + p.dy, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+// ドイツの窓（ハーフティンバー建築のステンドグラス風）
+function drawGermanWindow(x, y, size) {
+  // 窓枠（暗い木）
+  ctx.fillStyle = 'rgba(40, 25, 15, 0.85)';
+  ctx.fillRect(x - size / 2 - 3, y - size / 2 - 3, size + 6, size + 6);
+  
+  // 窓ガラス（暖かい光が漏れる）
+  const windowGlow = ctx.createRadialGradient(x, y, 0, x, y, size);
+  windowGlow.addColorStop(0, 'rgba(255, 220, 150, 0.7)');
+  windowGlow.addColorStop(0.7, 'rgba(220, 170, 80, 0.5)');
+  windowGlow.addColorStop(1, 'rgba(180, 130, 50, 0.3)');
+  ctx.fillStyle = windowGlow;
+  ctx.fillRect(x - size / 2, y - size / 2, size, size);
+  
+  // 窓の格子（縦横十字）
+  ctx.fillStyle = 'rgba(40, 25, 15, 0.85)';
+  ctx.fillRect(x - 2, y - size / 2, 4, size);
+  ctx.fillRect(x - size / 2, y - 2, size, 4);
+  
+  // 光の輪（窓周辺）
+  const outerGlow = ctx.createRadialGradient(x, y, size / 2, x, y, size * 1.5);
+  outerGlow.addColorStop(0, 'rgba(255, 200, 100, 0.2)');
+  outerGlow.addColorStop(1, 'rgba(255, 200, 100, 0)');
+  ctx.fillStyle = outerGlow;
+  ctx.beginPath();
+  ctx.arc(x, y, size * 1.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// ホップの花
+function drawHopFlower(x, y) {
+  // 茎
+  ctx.strokeStyle = 'rgba(80, 100, 40, 0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x, y - 20);
+  ctx.lineTo(x, y + 10);
+  ctx.stroke();
+  
+  // ホップの実（細長い円錐）
+  ctx.fillStyle = 'rgba(150, 180, 60, 0.7)';
+  ctx.beginPath();
+  ctx.ellipse(x, y, 6, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // ホップのリング
+  ctx.strokeStyle = 'rgba(80, 100, 40, 0.7)';
+  ctx.lineWidth = 0.6;
+  for (let i = -1; i <= 1; i++) {
+    ctx.beginPath();
+    ctx.ellipse(x, y + i * 4, 6, 2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  
+  // 葉（左右）
+  ctx.fillStyle = 'rgba(80, 130, 50, 0.6)';
+  ctx.beginPath();
+  ctx.ellipse(x - 8, y - 15, 5, 3, 0.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x + 8, y - 15, 5, 3, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// 蓮の花（インド）
+function drawLotus(x, y, size) {
+  ctx.fillStyle = 'rgba(255, 180, 200, 0.5)';
+  for (let i = 0; i < 6; i++) {
+    const angle = (i / 6) * Math.PI * 2 - Math.PI / 2;
+    const cx = x + Math.cos(angle) * size * 0.3;
+    const cy = y + Math.sin(angle) * size * 0.3;
+    
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle + Math.PI / 2);
+    ctx.beginPath();
+    ctx.ellipse(0, size * 0.2, size * 0.3, size * 0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  
+  // 中心（金）
+  ctx.fillStyle = 'rgba(255, 220, 100, 0.7)';
+  ctx.beginPath();
+  ctx.arc(x, y, size * 0.2, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawGlassShadow() {
+  // 床への重量感ある投影（多層）
+  
+  // 外側のソフトシャドウ（大きく薄く）
+  const outerShadow = ctx.createRadialGradient(GLASS.x, glassBottomY + 15, 0, GLASS.x, glassBottomY + 15, GLASS.topRadiusX * 1.8);
+  outerShadow.addColorStop(0, 'rgba(0, 0, 0, 0.4)');
+  outerShadow.addColorStop(0.4, 'rgba(0, 0, 0, 0.15)');
+  outerShadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = outerShadow;
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassBottomY + 15, GLASS.topRadiusX * 1.8, 18, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // 内側の濃い影（接地点）
+  const innerShadow = ctx.createRadialGradient(GLASS.x, glassBottomY + 8, 0, GLASS.x, glassBottomY + 8, GLASS.bottomRadiusX * 1.2);
+  innerShadow.addColorStop(0, 'rgba(0, 0, 0, 0.85)');
+  innerShadow.addColorStop(0.5, 'rgba(0, 0, 0, 0.5)');
+  innerShadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = innerShadow;
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassBottomY + 8, GLASS.bottomRadiusX * 1.2, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // 床への金色の光の反射（環境光）
+  const goldReflect = ctx.createRadialGradient(GLASS.x, glassBottomY + 25, 0, GLASS.x, glassBottomY + 25, GLASS.topRadiusX * 2);
+  goldReflect.addColorStop(0, 'rgba(201, 169, 97, 0.08)');
+  goldReflect.addColorStop(0.5, 'rgba(201, 169, 97, 0.03)');
+  goldReflect.addColorStop(1, 'rgba(201, 169, 97, 0)');
+  ctx.fillStyle = goldReflect;
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassBottomY + 25, GLASS.topRadiusX * 2, 30, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawGlassBack() {
+  // ===========================
+  // 背面：宝石レベルの透明感
+  // ===========================
+  
+  // ガラス全体の暗い背景（薄い金色がかった黒）
+  const glassBackGrad = ctx.createLinearGradient(GLASS.x - GLASS.topRadiusX, glassTopY, GLASS.x + GLASS.topRadiusX, glassBottomY);
+  glassBackGrad.addColorStop(0, 'rgba(20, 18, 14, 0.5)');
+  glassBackGrad.addColorStop(0.5, 'rgba(15, 13, 10, 0.4)');
+  glassBackGrad.addColorStop(1, 'rgba(20, 18, 14, 0.5)');
+  ctx.fillStyle = glassBackGrad;
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassTopY, GLASS.topRadiusX, GLASS.topRadiusY, 0, Math.PI, 0);
+  ctx.lineTo(GLASS.x + GLASS.bottomRadiusX, glassBottomY);
+  ctx.ellipse(GLASS.x, glassBottomY, GLASS.bottomRadiusX, GLASS.bottomRadiusY, 0, 0, Math.PI, true);
+  ctx.lineTo(GLASS.x - GLASS.topRadiusX, glassTopY);
+  ctx.closePath();
+  ctx.fill();
+  
+  // ===========================
+  // 厚い底面（多層構造）
+  // ===========================
+  
+  // 底の外側の影（厚みの根本）
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassBottomY + 3, GLASS.bottomRadiusX + 3, GLASS.bottomRadiusY + 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // 底の円盤メイン（深い色のグラデーション）
+  const bottomGrad = ctx.createRadialGradient(GLASS.x - GLASS.bottomRadiusX * 0.3, glassBottomY - 5, 0, GLASS.x, glassBottomY, GLASS.bottomRadiusX);
+  bottomGrad.addColorStop(0, 'rgba(60, 50, 35, 0.7)');
+  bottomGrad.addColorStop(0.4, 'rgba(35, 30, 22, 0.65)');
+  bottomGrad.addColorStop(0.8, 'rgba(15, 12, 8, 0.7)');
+  bottomGrad.addColorStop(1, 'rgba(0, 0, 0, 0.85)');
+  ctx.fillStyle = bottomGrad;
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassBottomY, GLASS.bottomRadiusX, GLASS.bottomRadiusY, 0, Math.PI, 0);
+  ctx.fill();
+  
+  // 底の上面（厚いガラス）
+  const bottomTopGrad = ctx.createRadialGradient(GLASS.x, glassBottomY - 8, 0, GLASS.x, glassBottomY - 5, GLASS.bottomRadiusX);
+  bottomTopGrad.addColorStop(0, 'rgba(201, 169, 97, 0.15)');
+  bottomTopGrad.addColorStop(0.6, 'rgba(80, 65, 45, 0.2)');
+  bottomTopGrad.addColorStop(1, 'rgba(20, 15, 10, 0.3)');
+  ctx.fillStyle = bottomTopGrad;
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassBottomY - 5, GLASS.bottomRadiusX - 2, GLASS.bottomRadiusY - 1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // 底のキラめき（金の反射）
+  ctx.fillStyle = 'rgba(232, 198, 116, 0.3)';
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x - GLASS.bottomRadiusX * 0.4, glassBottomY - 3, 3, 1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // ===========================
+  // 上端リム（後ろ半分）
+  // ===========================
+  
+  // 外側の暗いライン（厚みの表現）
+  ctx.strokeStyle = 'rgba(60, 50, 35, 0.8)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassTopY, GLASS.topRadiusX, GLASS.topRadiusY, 0, Math.PI, 0);
+  ctx.stroke();
+  
+  // 内側の金色ハイライト
+  ctx.strokeStyle = 'rgba(201, 169, 97, 0.4)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassTopY + 2, GLASS.topRadiusX - 2, GLASS.topRadiusY - 1, 0, Math.PI, 0);
+  ctx.stroke();
+}
+
+function drawGlassWalls() {
+  // ===========================
+  // ガラスの「厚み」を表現する内側の影
+  // ===========================
+  
+  // 左壁の内側影
+  const leftInnerGrad = ctx.createLinearGradient(GLASS.x - GLASS.topRadiusX, 0, GLASS.x - GLASS.topRadiusX + 8, 0);
+  leftInnerGrad.addColorStop(0, 'rgba(40, 35, 25, 0.4)');
+  leftInnerGrad.addColorStop(1, 'rgba(40, 35, 25, 0)');
+  ctx.fillStyle = leftInnerGrad;
+  ctx.beginPath();
+  ctx.moveTo(GLASS.x - GLASS.topRadiusX, glassTopY);
+  ctx.lineTo(GLASS.x - GLASS.topRadiusX + 8, glassTopY + 5);
+  ctx.lineTo(GLASS.x - GLASS.bottomRadiusX + 8, glassBottomY - 5);
+  ctx.lineTo(GLASS.x - GLASS.bottomRadiusX, glassBottomY);
+  ctx.closePath();
+  ctx.fill();
+  
+  // 右壁の内側影
+  const rightInnerGrad = ctx.createLinearGradient(GLASS.x + GLASS.topRadiusX, 0, GLASS.x + GLASS.topRadiusX - 8, 0);
+  rightInnerGrad.addColorStop(0, 'rgba(40, 35, 25, 0.4)');
+  rightInnerGrad.addColorStop(1, 'rgba(40, 35, 25, 0)');
+  ctx.fillStyle = rightInnerGrad;
+  ctx.beginPath();
+  ctx.moveTo(GLASS.x + GLASS.topRadiusX, glassTopY);
+  ctx.lineTo(GLASS.x + GLASS.topRadiusX - 8, glassTopY + 5);
+  ctx.lineTo(GLASS.x + GLASS.bottomRadiusX - 8, glassBottomY - 5);
+  ctx.lineTo(GLASS.x + GLASS.bottomRadiusX, glassBottomY);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawGlassFront() {
+  // ============================================
+  // 宝石レベルのガラス（前面）
+  // ============================================
+  
+  // ===========================
+  // 底面（前半分）- 厚みある底
+  // ===========================
+  
+  // 底の暗いベース
+  ctx.fillStyle = 'rgba(15, 12, 8, 0.6)';
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassBottomY, GLASS.bottomRadiusX, GLASS.bottomRadiusY, 0, 0, Math.PI);
+  ctx.fill();
+  
+  // 底のグラスの厚み（金色の屈折）
+  const bottomGlassGrad = ctx.createLinearGradient(0, glassBottomY - GLASS.bottomRadiusY, 0, glassBottomY + GLASS.bottomRadiusY);
+  bottomGlassGrad.addColorStop(0, 'rgba(201, 169, 97, 0.05)');
+  bottomGlassGrad.addColorStop(0.5, 'rgba(120, 100, 60, 0.15)');
+  bottomGlassGrad.addColorStop(1, 'rgba(0, 0, 0, 0.6)');
+  ctx.fillStyle = bottomGlassGrad;
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassBottomY, GLASS.bottomRadiusX, GLASS.bottomRadiusY, 0, 0, Math.PI);
+  ctx.fill();
+  
+  // 底の前縁（金色のリム）
+  ctx.strokeStyle = 'rgba(232, 198, 116, 0.85)';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassBottomY, GLASS.bottomRadiusX, GLASS.bottomRadiusY, 0, 0, Math.PI);
+  ctx.stroke();
+  
+  // 底の前縁の細いシャドウライン
+  ctx.strokeStyle = 'rgba(60, 50, 35, 0.6)';
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassBottomY + 2, GLASS.bottomRadiusX - 1, GLASS.bottomRadiusY - 0.5, 0, 0, Math.PI);
+  ctx.stroke();
+  
+  // 底のキラめきハイライト（2点・控えめに）
+  for (let i = 0; i < 2; i++) {
+    const angle = Math.PI * (0.3 + i * 0.4);
+    const x = GLASS.x + Math.cos(angle) * GLASS.bottomRadiusX * 0.85;
+    const y = glassBottomY + Math.sin(angle) * GLASS.bottomRadiusY * 0.85;
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, 3);
+    grad.addColorStop(0, 'rgba(255, 230, 170, 0.6)');
+    grad.addColorStop(1, 'rgba(232, 198, 116, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  
+  // ===========================
+  // 左の側面（光が強く当たる）
+  // ===========================
+  
+  // 外側の暗い線（厚みの根本）
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(GLASS.x - GLASS.topRadiusX - 0.5, glassTopY);
+  ctx.lineTo(GLASS.x - GLASS.bottomRadiusX - 0.5, glassBottomY);
+  ctx.stroke();
+  
+  // メインの金色エッジライン（最も光る）
+  const leftEdgeGrad = ctx.createLinearGradient(0, glassTopY, 0, glassBottomY);
+  leftEdgeGrad.addColorStop(0, 'rgba(255, 230, 170, 1)');
+  leftEdgeGrad.addColorStop(0.3, 'rgba(232, 198, 116, 0.95)');
+  leftEdgeGrad.addColorStop(0.7, 'rgba(201, 169, 97, 0.8)');
+  leftEdgeGrad.addColorStop(1, 'rgba(139, 116, 68, 0.7)');
+  ctx.strokeStyle = leftEdgeGrad;
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(GLASS.x - GLASS.topRadiusX, glassTopY);
+  ctx.lineTo(GLASS.x - GLASS.bottomRadiusX, glassBottomY);
+  ctx.stroke();
+  
+  // 内側のキラめき（強い光の反射）
+  ctx.strokeStyle = 'rgba(255, 255, 240, 0.6)';
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  ctx.moveTo(GLASS.x - GLASS.topRadiusX + 3, glassTopY + 8);
+  ctx.lineTo(GLASS.x - GLASS.bottomRadiusX + 3, glassBottomY - 8);
+  ctx.stroke();
+  
+  // 中間のうっすら光
+  ctx.strokeStyle = 'rgba(201, 169, 97, 0.25)';
+  ctx.lineWidth = 0.4;
+  ctx.beginPath();
+  ctx.moveTo(GLASS.x - GLASS.topRadiusX + 6, glassTopY + 15);
+  ctx.lineTo(GLASS.x - GLASS.bottomRadiusX + 6, glassBottomY - 15);
+  ctx.stroke();
+  
+  // ===========================
+  // 右の側面（光が弱い）
+  // ===========================
+  
+  // 外側の暗い線
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(GLASS.x + GLASS.topRadiusX + 0.5, glassTopY);
+  ctx.lineTo(GLASS.x + GLASS.bottomRadiusX + 0.5, glassBottomY);
+  ctx.stroke();
+  
+  // メインの金色エッジ（弱め）
+  const rightEdgeGrad = ctx.createLinearGradient(0, glassTopY, 0, glassBottomY);
+  rightEdgeGrad.addColorStop(0, 'rgba(201, 169, 97, 0.8)');
+  rightEdgeGrad.addColorStop(0.5, 'rgba(139, 116, 68, 0.7)');
+  rightEdgeGrad.addColorStop(1, 'rgba(74, 61, 36, 0.6)');
+  ctx.strokeStyle = rightEdgeGrad;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(GLASS.x + GLASS.topRadiusX, glassTopY);
+  ctx.lineTo(GLASS.x + GLASS.bottomRadiusX, glassBottomY);
+  ctx.stroke();
+  
+  // 右の内側のかすかな光
+  ctx.strokeStyle = 'rgba(232, 198, 116, 0.2)';
+  ctx.lineWidth = 0.4;
+  ctx.beginPath();
+  ctx.moveTo(GLASS.x + GLASS.topRadiusX - 4, glassTopY + 10);
+  ctx.lineTo(GLASS.x + GLASS.bottomRadiusX - 4, glassBottomY - 10);
+  ctx.stroke();
+  
+  // ===========================
+  // 上端リム（前半分）- 最も光る
+  // ===========================
+  
+  // 影の輪（厚みの根本）
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassTopY + 1, GLASS.topRadiusX + 1, GLASS.topRadiusY + 0.5, 0, 0, Math.PI);
+  ctx.stroke();
+  
+  // メインの金リム（華やか）
+  const rimGrad = ctx.createLinearGradient(GLASS.x - GLASS.topRadiusX, glassTopY, GLASS.x + GLASS.topRadiusX, glassTopY);
+  rimGrad.addColorStop(0, 'rgba(255, 230, 170, 1)');
+  rimGrad.addColorStop(0.3, 'rgba(255, 245, 200, 1)');
+  rimGrad.addColorStop(0.5, 'rgba(232, 198, 116, 1)');
+  rimGrad.addColorStop(0.7, 'rgba(201, 169, 97, 0.95)');
+  rimGrad.addColorStop(1, 'rgba(139, 116, 68, 0.85)');
+  ctx.strokeStyle = rimGrad;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassTopY, GLASS.topRadiusX, GLASS.topRadiusY, 0, 0, Math.PI);
+  ctx.stroke();
+  
+  // リムの内側影（厚み）
+  ctx.strokeStyle = 'rgba(40, 30, 20, 0.7)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassTopY + 3.5, GLASS.topRadiusX - 3, GLASS.topRadiusY - 1.5, 0, 0, Math.PI);
+  ctx.stroke();
+  
+  // リム内側のキラめき
+  ctx.strokeStyle = 'rgba(255, 245, 200, 0.6)';
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassTopY + 1.5, GLASS.topRadiusX - 4, GLASS.topRadiusY - 2.5, 0, 0, Math.PI);
+  ctx.stroke();
+  
+  // ===========================
+  // 大きな光のスポット（環境光の反射）
+  // ===========================
+  
+  // 左上の輝き（控えめなメイン光源）
+  const mainSparkle = ctx.createRadialGradient(
+    GLASS.x - GLASS.topRadiusX * 0.6, glassTopY - 2, 0,
+    GLASS.x - GLASS.topRadiusX * 0.6, glassTopY - 2, 25
+  );
+  mainSparkle.addColorStop(0, 'rgba(255, 245, 220, 0.5)');
+  mainSparkle.addColorStop(0.3, 'rgba(232, 198, 116, 0.25)');
+  mainSparkle.addColorStop(1, 'rgba(232, 198, 116, 0)');
+  ctx.fillStyle = mainSparkle;
+  ctx.beginPath();
+  ctx.arc(GLASS.x - GLASS.topRadiusX * 0.6, glassTopY - 2, 25, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // ===========================
+  // 側面のコースティクス（光の集中）
+  // ===========================
+  
+  // 左側面の中央あたりに小さな光
+  const sideLight1 = ctx.createRadialGradient(
+    GLASS.x - GLASS.topRadiusX * 0.95, GLASS.y, 0,
+    GLASS.x - GLASS.topRadiusX * 0.95, GLASS.y, 8
+  );
+  sideLight1.addColorStop(0, 'rgba(255, 230, 170, 0.6)');
+  sideLight1.addColorStop(1, 'rgba(232, 198, 116, 0)');
+  ctx.fillStyle = sideLight1;
+  ctx.beginPath();
+  ctx.arc(GLASS.x - GLASS.topRadiusX * 0.95, GLASS.y, 8, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // ===========================
+  // 縦の細いハイライトライン（プリズム効果）
+  // ===========================
+  
+  // 内側の縦の光線（左寄り）
+  const innerLight = ctx.createLinearGradient(0, glassTopY, 0, glassBottomY);
+  innerLight.addColorStop(0, 'rgba(255, 245, 200, 0.35)');
+  innerLight.addColorStop(0.5, 'rgba(201, 169, 97, 0.15)');
+  innerLight.addColorStop(1, 'rgba(201, 169, 97, 0.05)');
+  ctx.strokeStyle = innerLight;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(GLASS.x - GLASS.topRadiusX * 0.4, glassTopY + 6);
+  ctx.lineTo(GLASS.x - GLASS.bottomRadiusX * 0.4, glassBottomY - 6);
+  ctx.stroke();
+}
+
+function drawLiquid() {
+  const baseLiquidY = glassBottomY - STATE.liquidLevel;
+  const { rx: liquidRadiusX, ry: liquidRadiusY } = getGlassRadiusAtY(baseLiquidY);
+  const surfaceWidth = liquidRadiusX * 2;
+  const topL = GLASS.x - liquidRadiusX;
+  
+  const liquid = LIQUIDS[currentLang] || LIQUIDS.ja;
+  
+  ctx.save();
+  
+  // クリッピング：グラスの内側
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassTopY, GLASS.topRadiusX, GLASS.topRadiusY, 0, 0, Math.PI * 2);
+  ctx.moveTo(GLASS.x - GLASS.topRadiusX, glassTopY);
+  ctx.lineTo(GLASS.x - GLASS.bottomRadiusX, glassBottomY);
+  ctx.ellipse(GLASS.x, glassBottomY, GLASS.bottomRadiusX, GLASS.bottomRadiusY, 0, Math.PI, Math.PI * 2);
+  ctx.lineTo(GLASS.x + GLASS.topRadiusX, glassTopY);
+  ctx.clip();
+  
+  // ===========================
+  // 1. 液体メイン（深みのあるグラデーション）
+  // ===========================
+  ctx.beginPath();
+  ctx.moveTo(GLASS.x - liquidRadiusX, baseLiquidY);
+  for (let i = 0; i <= SURFACE_RESOLUTION; i++) {
+    const tt = i / SURFACE_RESOLUTION;
+    const px = topL + tt * surfaceWidth;
+    const py = baseLiquidY + STATE.liquidSurface[i].y;
+    ctx.lineTo(px, py);
+  }
+  ctx.lineTo(GLASS.x + GLASS.bottomRadiusX, glassBottomY);
+  ctx.ellipse(GLASS.x, glassBottomY, GLASS.bottomRadiusX, GLASS.bottomRadiusY, 0, 0, Math.PI);
+  ctx.lineTo(GLASS.x - liquidRadiusX, baseLiquidY);
+  ctx.closePath();
+  
+  // 5層グラデーション（より深い色合い）
+  const liquidGrad = ctx.createLinearGradient(0, baseLiquidY, 0, glassBottomY);
+  liquidGrad.addColorStop(0, liquid.top);
+  liquidGrad.addColorStop(0.2, liquid.top);
+  liquidGrad.addColorStop(0.5, liquid.mid);
+  liquidGrad.addColorStop(0.85, liquid.bottom);
+  liquidGrad.addColorStop(1, liquid.deepest || liquid.bottom);
+  ctx.fillStyle = liquidGrad;
+  ctx.fill();
+  
+  // ===========================
+  // 2. 縦の光線（控えめに、中央に1本だけ）
+  // ===========================
+  // 中央に薄い光の柱
+  const cx = GLASS.x;
+  const lightGrad = ctx.createLinearGradient(cx, baseLiquidY, cx, glassBottomY);
+  lightGrad.addColorStop(0, 'rgba(255, 245, 220, 0.08)');
+  lightGrad.addColorStop(0.5, 'rgba(232, 198, 116, 0.05)');
+  lightGrad.addColorStop(1, 'rgba(232, 198, 116, 0)');
+  ctx.fillStyle = lightGrad;
+  ctx.beginPath();
+  ctx.ellipse(cx, (baseLiquidY + glassBottomY) / 2, 20, (glassBottomY - baseLiquidY) * 0.55, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // ===========================
+  // 3. 浮遊する金色のパーティクル（少なめで上品に）
+  // ===========================
+  const particleCount = 6;
+  for (let i = 0; i < particleCount; i++) {
+    const phase = STATE.time * 0.25 + i * 1.5;
+    const px = GLASS.x + Math.sin(phase + i * 2.4) * liquidRadiusX * 0.55;
+    const py = baseLiquidY + 15 + ((Math.sin(phase * 0.6 + i) + 1) / 2) * (glassBottomY - baseLiquidY - 30);
+    
+    if (py > glassBottomY - 5) continue;
+    
+    const size = 0.8 + Math.sin(phase * 2) * 0.3;
+    const opacity = 0.3 + Math.sin(phase * 1.5) * 0.15;
+    
+    const partGrad = ctx.createRadialGradient(px, py, 0, px, py, size * 2);
+    partGrad.addColorStop(0, `rgba(255, 235, 170, ${opacity})`);
+    partGrad.addColorStop(0.5, `rgba(232, 198, 116, ${opacity * 0.5})`);
+    partGrad.addColorStop(1, 'rgba(232, 198, 116, 0)');
+    ctx.fillStyle = partGrad;
+    ctx.beginPath();
+    ctx.arc(px, py, size * 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  
+  // ===========================
+  // 4. 液面の鏡面ハイライト（光の反射）
+  // ===========================
+  
+  // 液面のハイライト線（1本だけ・上品に）
+  ctx.beginPath();
+  for (let i = 0; i <= SURFACE_RESOLUTION; i++) {
+    const tt = i / SURFACE_RESOLUTION;
+    const px = topL + tt * surfaceWidth;
+    const py = baseLiquidY + STATE.liquidSurface[i].y;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.strokeStyle = 'rgba(232, 198, 116, 0.5)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  
+  // ===========================
+  // 5. メニスカス（縁の表面張力による盛り上がり）
+  // ===========================
+  // 左右の縁で液面が少し上がる
+  for (let side = -1; side <= 1; side += 2) {
+    const meniscusX = GLASS.x + side * liquidRadiusX * 0.92;
+    const meniscusY = baseLiquidY;
+    
+    const meniscusGrad = ctx.createRadialGradient(meniscusX, meniscusY, 0, meniscusX, meniscusY, 12);
+    meniscusGrad.addColorStop(0, 'rgba(255, 245, 220, 0.5)');
+    meniscusGrad.addColorStop(0.5, 'rgba(232, 198, 116, 0.2)');
+    meniscusGrad.addColorStop(1, 'rgba(232, 198, 116, 0)');
+    ctx.fillStyle = meniscusGrad;
+    ctx.beginPath();
+    ctx.arc(meniscusX, meniscusY, 12, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  
+  // ===========================
+  // 6. 液面の楕円ハイライト（光の輪）
+  // ===========================
+  // 液面に楕円形の光の反射
+  const surfaceLightGrad = ctx.createRadialGradient(
+    GLASS.x, baseLiquidY, 0,
+    GLASS.x, baseLiquidY, liquidRadiusX * 0.7
+  );
+  surfaceLightGrad.addColorStop(0, 'rgba(255, 245, 220, 0.25)');
+  surfaceLightGrad.addColorStop(0.7, 'rgba(232, 198, 116, 0.08)');
+  surfaceLightGrad.addColorStop(1, 'rgba(232, 198, 116, 0)');
+  ctx.fillStyle = surfaceLightGrad;
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, baseLiquidY + 1, liquidRadiusX * 0.85, liquidRadiusY * 0.7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // ===========================
+  // 7. ビールの泡（en, de）- 高級化
+  // ===========================
+  if (liquid.foam) {
+    // 泡の層（厚く、上品に）
+    ctx.beginPath();
+    for (let i = 0; i <= SURFACE_RESOLUTION; i++) {
+      const tt = i / SURFACE_RESOLUTION;
+      const px = topL + tt * surfaceWidth;
+      const py = baseLiquidY + STATE.liquidSurface[i].y - 4 - Math.sin(tt * 8 + STATE.time * 2) * 0.5;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.lineTo(GLASS.x + liquidRadiusX, baseLiquidY);
+    ctx.lineTo(GLASS.x - liquidRadiusX, baseLiquidY);
+    ctx.closePath();
+    
+    const foamGrad = ctx.createLinearGradient(0, baseLiquidY - 5, 0, baseLiquidY);
+    foamGrad.addColorStop(0, 'rgba(255, 250, 235, 0.95)');
+    foamGrad.addColorStop(0.5, 'rgba(245, 230, 200, 0.85)');
+    foamGrad.addColorStop(1, 'rgba(220, 200, 165, 0.7)');
+    ctx.fillStyle = foamGrad;
+    ctx.fill();
+    
+    // 泡の粒（細かく）
+    for (let i = 0; i < 20; i++) {
+      const fx = topL + (i / 20) * surfaceWidth + Math.sin(i * 7.3 + STATE.time) * 4;
+      const fy = baseLiquidY - 2 - Math.abs(Math.sin(i * 3.1)) * 3;
+      const fsize = 0.8 + Math.sin(i * 5.2) * 0.5;
+      ctx.beginPath();
+      ctx.arc(fx, fy, fsize, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 245, 0.9)';
+      ctx.fill();
+    }
+  }
+  
+  // ===========================
+  // 8. コースティクス（光の集中・揺らぎ）
+  // ===========================
+  for (let i = 0; i < 5; i++) {
+    const phase = STATE.time * 1.2 + i * 1.3;
+    const cx = GLASS.x + Math.sin(phase + i) * liquidRadiusX * 0.55;
+    const cy = baseLiquidY + 20 + Math.cos(phase * 0.6) * 6 + i * 8;
+    if (cy > glassBottomY - 15) continue;
+    const size = 6 + Math.sin(phase * 1.5) * 3;
+    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, size);
+    grad.addColorStop(0, `rgba(255, 245, 220, ${0.15 + Math.sin(phase * 2) * 0.06})`);
+    grad.addColorStop(0.5, `rgba(232, 198, 116, ${0.08 + Math.sin(phase * 2) * 0.04})`);
+    grad.addColorStop(1, 'rgba(232, 198, 116, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  
+  ctx.restore();
+}
+
+function drawSunkenCoins() {
+  if (STATE.floatingCoins.length === 0) return;
+  
+  ctx.save();
+  
+  ctx.beginPath();
+  ctx.ellipse(GLASS.x, glassTopY, GLASS.topRadiusX, GLASS.topRadiusY, 0, 0, Math.PI * 2);
+  ctx.moveTo(GLASS.x - GLASS.topRadiusX, glassTopY);
+  ctx.lineTo(GLASS.x - GLASS.bottomRadiusX, glassBottomY);
+  ctx.ellipse(GLASS.x, glassBottomY, GLASS.bottomRadiusX, GLASS.bottomRadiusY, 0, Math.PI, Math.PI * 2);
+  ctx.lineTo(GLASS.x + GLASS.topRadiusX, glassTopY);
+  ctx.clip();
+  
+  const coinsToShow = Math.min(STATE.floatingCoins.length, 40);
+  const coin = COINS[currentLang] || COINS.ja;
+  
+  for (let idx = 0; idx < coinsToShow; idx++) {
+    const seed1 = Math.abs(Math.sin(idx * 12.9898 + 17.42));
+    const seed2 = Math.abs(Math.sin(idx * 78.233 + 31.5));
+    const r1 = seed1 - Math.floor(seed1);
+    const r2 = seed2 - Math.floor(seed2);
+    
+    const angle = r1 * Math.PI * 2;
+    const dist = Math.sqrt(r2) * GLASS.bottomRadiusX * 0.78;
+    
+    const sunkX = GLASS.x + Math.cos(angle) * dist;
+    const sunkY = glassBottomY - 12 + Math.sin(angle) * dist * 0.22;
+    
+    const rotation = (r1 + r2) * Math.PI * 2;
+    
+    ctx.save();
+    ctx.translate(sunkX, sunkY);
+    ctx.scale(1, 0.5);  // 寝てる感（perspective）
+    ctx.rotate(rotation);
+    
+    const R = coin.radius * 0.95;  // 適度なサイズ
+    
+    // 影（地面に落ちる影）
+    ctx.beginPath();
+    ctx.arc(2, 3, R, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 5, 15, 0.6)';
+    ctx.fill();
+    
+    // コイン本体（複雑な金属光沢のグラデ）
+    const coinGrad = ctx.createRadialGradient(-R * 0.35, -R * 0.35, R * 0.05, 0, 0, R * 1.05);
+    coinGrad.addColorStop(0, coin.colors.highlight);
+    coinGrad.addColorStop(0.15, coin.colors.light);
+    coinGrad.addColorStop(0.45, coin.colors.base);
+    coinGrad.addColorStop(0.75, coin.colors.dark);
+    coinGrad.addColorStop(0.95, coin.colors.shadow);
+    coinGrad.addColorStop(1, coin.colors.edge);
+    ctx.fillStyle = coinGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 外側の縁
+    ctx.strokeStyle = coin.colors.edge;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, R - 0.3, 0, Math.PI * 2);
+    ctx.stroke();
+    
+    // 内側の凹みリング
+    ctx.strokeStyle = coin.colors.dark;
+    ctx.lineWidth = 0.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.78, 0, Math.PI * 2);
+    ctx.stroke();
+    
+    // 内側の薄いキラめき
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+    ctx.lineWidth = 0.3;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.85, 0, Math.PI * 2);
+    ctx.stroke();
+    
+    // 中央の文字（適度なサイズ、エンボス感）
+    ctx.save();
+    // 暗い影
+    ctx.fillStyle = coin.colors.shadow;
+    ctx.font = 'bold ' + Math.floor(R * 0.55) + 'px Georgia';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(coin.text, 0.5, 0.5);
+    // 明るいハイライト
+    ctx.fillStyle = coin.colors.dark;
+    ctx.fillText(coin.text, 0, 0);
+    ctx.restore();
+    
+    // 上部の鏡面ハイライト（大きく自然に）
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, Math.PI * 2);
+    ctx.clip();
+    
+    const hg = ctx.createLinearGradient(-R * 0.5, -R, R * 0.3, -R * 0.2);
+    hg.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    hg.addColorStop(0.4, 'rgba(255, 255, 245, 0.45)');
+    hg.addColorStop(0.6, 'rgba(255, 250, 230, 0.55)');
+    hg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.ellipse(-R * 0.1, -R * 0.5, R * 0.8, R * 0.22, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 強い反射点
+    const sp = ctx.createRadialGradient(-R * 0.4, -R * 0.45, 0, -R * 0.4, -R * 0.45, R * 0.15);
+    sp.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+    sp.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = sp;
+    ctx.beginPath();
+    ctx.arc(-R * 0.4, -R * 0.45, R * 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    
+    ctx.restore();
+    
+    ctx.restore();
+  }
+  
+  ctx.restore();
+}
+
+function drawFallingCoins() {
+  STATE.fallingCoins.forEach(coin => {
+    if (coin.x < 0 || coin.y < 0 || coin.x > WIDTH || coin.y > HEIGHT) return;
+    
+    // === 軌跡（残像）を描画 ===
+    if (coin.trail && coin.trail.length > 1) {
+      const c = COINS[currentLang] || COINS.ja;
+      const R = c.radius * 1.5;
+      
+      // 軌跡の点を順番に描画（古いものから薄く）
+      coin.trail.forEach((point, i) => {
+        const t = i / coin.trail.length;
+        const alpha = t * 0.4;  // 最古=0, 最新=0.4
+        const scale = 0.4 + t * 0.6;  // 古いほど小さく
+        
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(point.x, point.y);
+        
+        // 金色の楕円
+        const trailGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, R * scale);
+        trailGrad.addColorStop(0, 'rgba(255, 230, 170, 0.7)');
+        trailGrad.addColorStop(0.5, 'rgba(201, 169, 97, 0.4)');
+        trailGrad.addColorStop(1, 'rgba(201, 169, 97, 0)');
+        ctx.fillStyle = trailGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, R * scale, R * scale * 0.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        
+        ctx.restore();
+      });
+    }
+    
+    // コイン本体
+    const flipScale = Math.abs(Math.cos(coin.flipAngle));
+    drawCoin(coin.x, coin.y, coin.rotation, flipScale, coin.flipAxis, 1);
+  });
+}
+
+function drawCoin(x, y, rotation, flipScale, flipAxis, alpha = 1) {
+  const coin = COINS[currentLang] || COINS.ja;
+  const R = coin.radius * 1.5; // さらに大きく（1.2 → 1.5）
+  
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  
+  if (!flipAxis) ctx.scale(1, 0.94);
+  ctx.rotate(rotation);
+  if (flipAxis === 'x') ctx.scale(1, flipScale);
+  else if (flipAxis === 'y') ctx.scale(flipScale, 1);
+  
+  // ============================================
+  // 1. 落下影（コインの下、楕円）
+  // ============================================
+  ctx.save();
+  ctx.scale(1, 0.3);
+  const shadowGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 2);
+  shadowGrad.addColorStop(0, 'rgba(0, 0, 0, 0.7)');
+  shadowGrad.addColorStop(0.3, 'rgba(0, 0, 0, 0.4)');
+  shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = shadowGrad;
+  ctx.beginPath();
+  ctx.arc(0, R * 2.5, R * 1.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  
+  // ============================================
+  // 2. コインの厚み（横から見た部分）
+  // ============================================
+  // 下層の影
+  ctx.fillStyle = coin.colors.edge;
+  ctx.beginPath();
+  ctx.arc(0, 2.5, R, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // 厚みのグラデーション
+  const thicknessGrad = ctx.createLinearGradient(0, -R, 0, R);
+  thicknessGrad.addColorStop(0, coin.colors.dark);
+  thicknessGrad.addColorStop(0.4, coin.colors.base);
+  thicknessGrad.addColorStop(0.8, coin.colors.dark);
+  thicknessGrad.addColorStop(1, coin.colors.shadow);
+  ctx.fillStyle = thicknessGrad;
+  ctx.beginPath();
+  ctx.arc(0, 1.5, R, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // ============================================
+  // 3. コイン表面メイン（複雑な金属光沢）
+  // ============================================
+  const surfaceGrad = ctx.createRadialGradient(-R * 0.35, -R * 0.35, R * 0.05, 0, 0, R * 1.08);
+  surfaceGrad.addColorStop(0, coin.colors.highlight);
+  surfaceGrad.addColorStop(0.12, coin.colors.light);
+  surfaceGrad.addColorStop(0.35, coin.colors.base);
+  surfaceGrad.addColorStop(0.65, coin.colors.dark);
+  surfaceGrad.addColorStop(0.9, coin.colors.shadow);
+  surfaceGrad.addColorStop(1, coin.colors.edge);
+  ctx.fillStyle = surfaceGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, R, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // ============================================
+  // 4. 縁の精密ディテール
+  // ============================================
+  
+  // ギザギザリード（80本・細く精密）
+  ctx.save();
+  ctx.strokeStyle = coin.colors.edge;
+  ctx.lineWidth = 0.4;
+  const teeth = 80;
+  for (let i = 0; i < teeth; i++) {
+    const angle = (i / teeth) * Math.PI * 2;
+    const x1 = Math.cos(angle) * (R - 0.8);
+    const y1 = Math.sin(angle) * (R - 0.8);
+    const x2 = Math.cos(angle) * R;
+    const y2 = Math.sin(angle) * R;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+  ctx.restore();
+  
+  // 外側の縁線（くっきり）
+  ctx.strokeStyle = coin.colors.edge;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, R - 0.5, 0, Math.PI * 2);
+  ctx.stroke();
+  
+  // 縁の内側ライン（凹み感）
+  ctx.strokeStyle = coin.colors.dark;
+  ctx.lineWidth = 0.4;
+  ctx.beginPath();
+  ctx.arc(0, 0, R - 2.5, 0, Math.PI * 2);
+  ctx.stroke();
+  
+  // 内側のキラめきリング（白い反射）
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+  ctx.lineWidth = 0.3;
+  ctx.beginPath();
+  ctx.arc(0, 0, R - 1.5, 0, Math.PI * 2);
+  ctx.stroke();
+  
+  // === デザイン（言語別） ===
+  drawCoinDesign(coin, R);
+  
+  // 「1」マークは個別のデザイン関数で描画
+  
+  // ============================================
+  // 5. 鏡面ハイライト（複雑な金属反射）
+  // ============================================
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(0, 0, R, 0, Math.PI * 2);
+  ctx.clip();
+  
+  // 上部の弧状ハイライト（細長い金属反射）
+  const hg1 = ctx.createLinearGradient(-R * 0.6, -R, R * 0.4, -R * 0.3);
+  hg1.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  hg1.addColorStop(0.3, 'rgba(255, 255, 245, 0.4)');
+  hg1.addColorStop(0.5, 'rgba(255, 255, 255, 0.65)');
+  hg1.addColorStop(0.7, 'rgba(255, 250, 230, 0.4)');
+  hg1.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = hg1;
+  ctx.beginPath();
+  ctx.ellipse(-R * 0.1, -R * 0.55, R * 0.85, R * 0.22, -0.25, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // 強い反射点（鏡のような）
+  const sparkle1 = ctx.createRadialGradient(-R * 0.4, -R * 0.5, 0, -R * 0.4, -R * 0.5, R * 0.18);
+  sparkle1.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  sparkle1.addColorStop(0.5, 'rgba(255, 250, 230, 0.5)');
+  sparkle1.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = sparkle1;
+  ctx.beginPath();
+  ctx.arc(-R * 0.4, -R * 0.5, R * 0.18, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // 第二の反射点（小さく右寄り）
+  const sparkle2 = ctx.createRadialGradient(R * 0.3, -R * 0.4, 0, R * 0.3, -R * 0.4, R * 0.1);
+  sparkle2.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+  sparkle2.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = sparkle2;
+  ctx.beginPath();
+  ctx.arc(R * 0.3, -R * 0.4, R * 0.1, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // 下端の薄い反射（地面の光の反射）
+  const bottomReflect = ctx.createLinearGradient(0, R * 0.3, 0, R);
+  bottomReflect.addColorStop(0, 'rgba(255, 245, 200, 0)');
+  bottomReflect.addColorStop(1, 'rgba(255, 245, 200, 0.25)');
+  ctx.fillStyle = bottomReflect;
+  ctx.beginPath();
+  ctx.arc(0, 0, R, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // 第二の反射点（小）
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+  ctx.beginPath();
+  ctx.arc(R * 0.3, -R * 0.3, 1, 0, Math.PI * 2);
+  ctx.fill();
+  
+  ctx.restore();
+  
+  ctx.restore();
+}
+
+// === コインデザイン（写実的・各国一目でわかる） ===
+function drawCoinDesign(coin, R) {
+  ctx.save();
+  const designColor = coin.colors.shadow;
+  const accentColor = coin.colors.dark;
+  
+  if (coin.design === 'youngtree') {
+    // === 🇯🇵 1円玉: 実物そっくり（細い線で精密に）===
+    
+    // 1. 上部「日本国」
+    ctx.fillStyle = designColor;
+    ctx.font = 'bold ' + (R * 0.14) + 'px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('日本国', 0, -R * 0.75);
+    
+    // 2. 中央の若木（細く、精密に）
+    ctx.strokeStyle = designColor;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    
+    // 幹（細めの縦線）
+    ctx.lineWidth = R * 0.06;
+    ctx.beginPath();
+    ctx.moveTo(0, -R * 0.5);
+    ctx.lineTo(0, R * 0.1);
+    ctx.stroke();
+    
+    // 枝（5段、細く優雅に）
+    const branches = [
+      { y: -0.45, len: 0.3, w: 0.05 },
+      { y: -0.3, len: 0.35, w: 0.05 },
+      { y: -0.15, len: 0.38, w: 0.05 },
+      { y: 0.0, len: 0.35, w: 0.045 },
+    ];
+    
+    branches.forEach(b => {
+      ctx.lineWidth = R * b.w;
+      // 左
+      ctx.beginPath();
+      ctx.moveTo(0, R * b.y);
+      ctx.quadraticCurveTo(-R * b.len * 0.5, R * (b.y - 0.04), -R * b.len, R * (b.y - 0.05));
+      ctx.stroke();
+      // 右
+      ctx.beginPath();
+      ctx.moveTo(0, R * b.y);
+      ctx.quadraticCurveTo(R * b.len * 0.5, R * (b.y - 0.04), R * b.len, R * (b.y - 0.05));
+      ctx.stroke();
+    });
+    
+    // 3. 「1」（下部に大きく）
+    ctx.font = 'bold ' + (R * 0.55) + 'px Georgia';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = designColor;
+    ctx.fillText('1', 0, R * 0.45);
+    
+  } else if (coin.design === 'lincoln') {
+    // === 🇺🇸 Penny: リンカーン横顔（強化版）===
+    
+    ctx.fillStyle = designColor;
+    ctx.strokeStyle = designColor;
+    
+    // 上部「LIBERTY」
+    ctx.font = 'bold ' + (R * 0.13) + 'px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('LIBERTY', -R * 0.05, -R * 0.75);
+    
+    // 右上「IN GOD WE TRUST」
+    ctx.font = 'bold ' + (R * 0.08) + 'px serif';
+    ctx.fillText('IN GOD WE TRUST', 0, -R * 0.6);
+    
+    // リンカーン横顔（中央・大きく）
+    // 頭部全体（楕円的なシルエット）
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.15, -R * 0.5);
+    // 額〜頭頂
+    ctx.bezierCurveTo(R * 0.05, -R * 0.55, R * 0.25, -R * 0.5, R * 0.3, -R * 0.35);
+    // 額の出っ張り
+    ctx.bezierCurveTo(R * 0.35, -R * 0.25, R * 0.35, -R * 0.2, R * 0.32, -R * 0.15);
+    // 眉と目元
+    ctx.bezierCurveTo(R * 0.36, -R * 0.1, R * 0.38, -R * 0.05, R * 0.4, R * 0.0);
+    // 鼻先（特徴的）
+    ctx.bezierCurveTo(R * 0.45, R * 0.05, R * 0.45, R * 0.1, R * 0.4, R * 0.13);
+    // 鼻〜口
+    ctx.bezierCurveTo(R * 0.35, R * 0.15, R * 0.32, R * 0.2, R * 0.34, R * 0.25);
+    // 顎ひげ（リンカーン特有）
+    ctx.bezierCurveTo(R * 0.32, R * 0.32, R * 0.28, R * 0.42, R * 0.18, R * 0.5);
+    ctx.bezierCurveTo(R * 0.05, R * 0.55, -R * 0.1, R * 0.55, -R * 0.22, R * 0.5);
+    // 首
+    ctx.lineTo(-R * 0.4, R * 0.55);
+    ctx.lineTo(-R * 0.5, R * 0.55);
+    // 後頭部に戻る
+    ctx.bezierCurveTo(-R * 0.5, R * 0.3, -R * 0.45, R * 0, -R * 0.4, -R * 0.2);
+    ctx.bezierCurveTo(-R * 0.35, -R * 0.45, -R * 0.25, -R * 0.55, -R * 0.15, -R * 0.5);
+    ctx.closePath();
+    ctx.fill();
+    
+    // 髪（暗い色で立体感）
+    ctx.fillStyle = '#1A0802';
+    ctx.beginPath();
+    ctx.ellipse(-R * 0.2, -R * 0.4, R * 0.2, R * 0.15, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 「ONE CENT」（下部）
+    ctx.fillStyle = designColor;
+    ctx.font = 'bold ' + (R * 0.15) + 'px serif';
+    ctx.fillText('ONE CENT', 0, R * 0.72);
+    
+  } else if (coin.design === 'pagoda') {
+    // === 🇰🇷 10원: 多宝塔（強化版）===
+    
+    ctx.fillStyle = designColor;
+    ctx.strokeStyle = designColor;
+    
+    // 上部「韓国銀行」相当
+    ctx.font = 'bold ' + (R * 0.1) + 'px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('한국은행', 0, -R * 0.78);
+    
+    // 基壇（一番下）
+    ctx.fillRect(-R * 0.55, R * 0.25, R * 1.1, R * 0.1);
+    
+    // 多宝塔（3段、太い屋根）
+    for (let i = 0; i < 3; i++) {
+      const y = R * (0.18 - i * 0.18);
+      const w = R * (0.5 - i * 0.07);
+      const roofW = w * 1.35;
+      
+      // 屋根（太く、特徴的な反り上がり）
+      ctx.beginPath();
+      ctx.moveTo(-roofW, y);
+      ctx.quadraticCurveTo(-roofW * 1.1, y - R * 0.04, -roofW * 1.05, y - R * 0.09);
+      ctx.lineTo(-w * 0.85, y - R * 0.14);
+      ctx.lineTo(w * 0.85, y - R * 0.14);
+      ctx.lineTo(roofW * 1.05, y - R * 0.09);
+      ctx.quadraticCurveTo(roofW * 1.1, y - R * 0.04, roofW, y);
+      ctx.closePath();
+      ctx.fill();
+      
+      // 塔本体
+      const bodyW = w * 1.5;
+      const bodyY = y - R * 0.25;
+      ctx.fillRect(-bodyW / 2, bodyY, bodyW, R * 0.12);
+    }
+    
+    // 頂上の柱と宝珠
+    ctx.fillRect(-R * 0.02, -R * 0.6, R * 0.04, R * 0.15);
+    ctx.beginPath();
+    ctx.arc(0, -R * 0.58, R * 0.07, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 「10」（下、超大きく）
+    ctx.font = 'bold ' + (R * 0.5) + 'px Georgia';
+    ctx.textAlign = 'center';
+    ctx.fillText('10', -R * 0.18, R * 0.65);
+    
+    // 「원」
+    ctx.font = 'bold ' + (R * 0.22) + 'px sans-serif';
+    ctx.fillText('원', R * 0.2, R * 0.65);
+    
+  } else if (coin.design === 'orchid') {
+    // === 🇨🇳 1角: 蘭の花（強化版）===
+    
+    ctx.fillStyle = designColor;
+    
+    // 上部「中国人民银行」
+    ctx.font = 'bold ' + (R * 0.1) + 'px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('中国人民银行', 0, -R * 0.78);
+    
+    // 蘭の花（5枚の花びら・大きく）
+    for (let i = 0; i < 5; i++) {
+      const angle = (i / 5) * Math.PI * 2 - Math.PI / 2;
+      const cx = Math.cos(angle) * R * 0.2;
+      const cy = Math.sin(angle) * R * 0.2;
+      
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle + Math.PI / 2);
+      ctx.beginPath();
+      ctx.ellipse(0, R * 0.22, R * 0.16, R * 0.35, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    
+    // 葉脈（各花びらに）
+    ctx.strokeStyle = coin.colors.dark;
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 5; i++) {
+      const angle = (i / 5) * Math.PI * 2 - Math.PI / 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(angle) * R * 0.4, Math.sin(angle) * R * 0.4);
+      ctx.stroke();
+    }
+    
+    // 中央の花芯（大きく）
+    ctx.fillStyle = coin.colors.shadow;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 花芯のハイライト
+    ctx.fillStyle = coin.colors.dark;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.07, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 「1角」（下、大きく）
+    ctx.fillStyle = designColor;
+    ctx.font = 'bold ' + (R * 0.32) + 'px serif';
+    ctx.fillText('1角', 0, R * 0.7);
+    
+  } else if (coin.design === 'euro') {
+    // === 🇪🇺 ユーロ1セント: ヨーロッパ大陸（強化版）===
+    
+    ctx.fillStyle = designColor;
+    
+    // ヨーロッパ大陸（太いシルエット）
+    ctx.beginPath();
+    // 北部スカンジナビア
+    ctx.moveTo(R * 0.0, -R * 0.45);
+    ctx.lineTo(R * 0.15, -R * 0.5);
+    ctx.lineTo(R * 0.3, -R * 0.45);
+    ctx.lineTo(R * 0.35, -R * 0.35);
+    // 東ヨーロッパ
+    ctx.lineTo(R * 0.45, -R * 0.2);
+    ctx.lineTo(R * 0.4, -R * 0.05);
+    // 黒海周辺
+    ctx.lineTo(R * 0.35, R * 0.05);
+    // バルカン
+    ctx.lineTo(R * 0.25, R * 0.15);
+    // ギリシャ
+    ctx.lineTo(R * 0.18, R * 0.2);
+    ctx.lineTo(R * 0.12, R * 0.18);
+    // イタリア半島（特徴的！）
+    ctx.lineTo(R * 0.05, R * 0.15);
+    ctx.lineTo(R * 0.0, R * 0.32);
+    ctx.lineTo(-R * 0.05, R * 0.4);
+    ctx.lineTo(-R * 0.1, R * 0.3);
+    ctx.lineTo(-R * 0.13, R * 0.18);
+    // 南フランス・コルシカ
+    ctx.lineTo(-R * 0.2, R * 0.15);
+    ctx.lineTo(-R * 0.3, R * 0.2);
+    // スペイン
+    ctx.lineTo(-R * 0.4, R * 0.15);
+    ctx.lineTo(-R * 0.45, R * 0.05);
+    ctx.lineTo(-R * 0.42, -R * 0.05);
+    // ポルトガル/フランス西
+    ctx.lineTo(-R * 0.35, -R * 0.15);
+    // フランス北
+    ctx.lineTo(-R * 0.25, -R * 0.2);
+    // イギリス諸島（離島として）
+    ctx.lineTo(-R * 0.3, -R * 0.35);
+    ctx.lineTo(-R * 0.2, -R * 0.4);
+    // 北部に戻る
+    ctx.lineTo(-R * 0.1, -R * 0.4);
+    ctx.closePath();
+    ctx.fill();
+    
+    // 周りの12個の五芒星（EU旗）- 大きく
+    ctx.fillStyle = designColor;
+    for (let i = 0; i < 12; i++) {
+      const angle = (i / 12) * Math.PI * 2 - Math.PI / 2;
+      const x = Math.cos(angle) * R * 0.7;
+      const y = Math.sin(angle) * R * 0.7;
+      
+      // 五芒星（くっきり）
+      ctx.beginPath();
+      for (let j = 0; j < 10; j++) {
+        const a = (j / 10) * Math.PI * 2 - Math.PI / 2;
+        const r2 = (j % 2 === 0) ? R * 0.07 : R * 0.03;
+        const px = x + Math.cos(a) * r2;
+        const py = y + Math.sin(a) * r2;
+        if (j === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    
+    // 中央下に「1」を大きく
+    ctx.font = 'bold ' + (R * 0.4) + 'px Georgia';
+    ctx.textAlign = 'center';
+    ctx.fillText('1', R * 0.0, R * 0.6);
+    
+    // 「EURO CENT」を上
+    ctx.font = 'bold ' + (R * 0.1) + 'px serif';
+    ctx.fillText('EURO CENT', 0, -R * 0.78);
+    
+  } else if (coin.design === 'crest') {
+    // === 🇧🇷 1センターボ: 共和国の女性像（強化版）===
+    
+    ctx.fillStyle = designColor;
+    
+    // 上部「BRASIL」
+    ctx.font = 'bold ' + (R * 0.13) + 'px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('BRASIL', 0, -R * 0.78);
+    
+    // 共和国を象徴する女性像（横顔・左向き・大きく）
+    ctx.beginPath();
+    // 頭頂部
+    ctx.moveTo(R * 0.0, -R * 0.55);
+    // 後頭部（右向き）
+    ctx.bezierCurveTo(R * 0.25, -R * 0.55, R * 0.4, -R * 0.4, R * 0.42, -R * 0.2);
+    // 髪（流れる）
+    ctx.bezierCurveTo(R * 0.45, R * 0.0, R * 0.4, R * 0.15, R * 0.3, R * 0.25);
+    // 肩の右
+    ctx.lineTo(R * 0.5, R * 0.55);
+    // 下端（首〜肩）
+    ctx.lineTo(-R * 0.55, R * 0.55);
+    // 肩の左
+    ctx.lineTo(-R * 0.35, R * 0.3);
+    // 顎（前面）
+    ctx.bezierCurveTo(-R * 0.45, R * 0.2, -R * 0.5, R * 0.1, -R * 0.5, R * 0.0);
+    // 唇
+    ctx.bezierCurveTo(-R * 0.5, -R * 0.05, -R * 0.48, -R * 0.1, -R * 0.45, -R * 0.13);
+    // 鼻先
+    ctx.bezierCurveTo(-R * 0.5, -R * 0.18, -R * 0.55, -R * 0.22, -R * 0.5, -R * 0.25);
+    // 額
+    ctx.bezierCurveTo(-R * 0.48, -R * 0.4, -R * 0.35, -R * 0.5, -R * 0.2, -R * 0.55);
+    ctx.lineTo(R * 0.0, -R * 0.55);
+    ctx.fill();
+    
+    // 髪のディテール
+    ctx.fillStyle = coin.colors.dark;
+    ctx.beginPath();
+    ctx.ellipse(R * 0.15, -R * 0.25, R * 0.15, R * 0.1, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 「1 CENTAVO」
+    ctx.fillStyle = designColor;
+    ctx.font = 'bold ' + (R * 0.15) + 'px serif';
+    ctx.fillText('1 CENTAVO', 0, R * 0.75);
+    
+  } else if (coin.design === 'george') {
+    // === 🇷🇺 1コペイカ: 騎馬の聖ジョージ（強化版）===
+    
+    ctx.fillStyle = designColor;
+    ctx.strokeStyle = designColor;
+    
+    // 上部「БАНК РОССИИ」
+    ctx.font = 'bold ' + (R * 0.1) + 'px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('БАНК РОССИИ', 0, -R * 0.78);
+    
+    // 馬の体（大きく、横向き）
+    ctx.beginPath();
+    ctx.ellipse(0, R * 0.15, R * 0.4, R * 0.15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 馬の胸
+    ctx.beginPath();
+    ctx.ellipse(R * 0.25, R * 0.1, R * 0.18, R * 0.18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 馬の首（右上向き）
+    ctx.beginPath();
+    ctx.moveTo(R * 0.3, R * 0.0);
+    ctx.lineTo(R * 0.45, -R * 0.2);
+    ctx.lineTo(R * 0.5, -R * 0.15);
+    ctx.lineTo(R * 0.35, R * 0.1);
+    ctx.closePath();
+    ctx.fill();
+    
+    // 馬の頭
+    ctx.beginPath();
+    ctx.ellipse(R * 0.5, -R * 0.18, R * 0.1, R * 0.07, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 馬の鼻先
+    ctx.beginPath();
+    ctx.ellipse(R * 0.58, -R * 0.13, R * 0.04, R * 0.04, 0, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 馬の前足（持ち上がってる）
+    ctx.fillRect(R * 0.15, R * 0.2, R * 0.05, R * 0.25);
+    ctx.fillRect(R * 0.28, R * 0.2, R * 0.05, R * 0.2);
+    
+    // 馬の後ろ足
+    ctx.fillRect(-R * 0.3, R * 0.25, R * 0.05, R * 0.3);
+    ctx.fillRect(-R * 0.15, R * 0.25, R * 0.05, R * 0.3);
+    
+    // 騎士（馬の上）
+    // 体
+    ctx.beginPath();
+    ctx.ellipse(R * 0.05, -R * 0.15, R * 0.13, R * 0.18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 騎士の頭
+    ctx.beginPath();
+    ctx.arc(R * 0.1, -R * 0.35, R * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 槍（斜めに大きく）
+    ctx.lineWidth = R * 0.06;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.35, -R * 0.55);
+    ctx.lineTo(R * 0.5, R * 0.45);
+    ctx.stroke();
+    
+    // 「1」（下に大きく）
+    ctx.font = 'bold ' + (R * 0.2) + 'px Georgia';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = designColor;
+    ctx.fillText('1 копейка', 0, R * 0.7);
+    
+  } else if (coin.design === 'arabic') {
+    // === 🇸🇦 1フィルス: アラビア数字（強化版）===
+    
+    ctx.fillStyle = designColor;
+    
+    // 上部装飾（イスラム模様）
+    ctx.strokeStyle = designColor;
+    ctx.lineWidth = R * 0.04;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.7, -Math.PI * 0.6, -Math.PI * 0.4);
+    ctx.stroke();
+    
+    // 下部装飾
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.7, Math.PI * 0.4, Math.PI * 0.6);
+    ctx.stroke();
+    
+    // 中央の大きなアラビア数字「١」（1）- 超巨大
+    ctx.font = 'bold ' + (R * 1.3) + 'px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('١', 0, R * 0.05);
+    
+    // 周りに8つの装飾（イスラムの幾何学模様風）
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      const x = Math.cos(angle) * R * 0.6;
+      const y = Math.sin(angle) * R * 0.6;
+      
+      // 8芒星
+      ctx.beginPath();
+      for (let j = 0; j < 8; j++) {
+        const a = (j / 8) * Math.PI * 2;
+        const r2 = (j % 2 === 0) ? R * 0.05 : R * 0.025;
+        const px = x + Math.cos(a) * r2;
+        const py = y + Math.sin(a) * r2;
+        if (j === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    
+    // 「فلس」(フィルス) 下部
+    ctx.font = 'bold ' + (R * 0.2) + 'px serif';
+    ctx.fillText('فلس', 0, R * 0.78);
+    
+  } else if (coin.design === 'indian') {
+    // === 🇮🇳 1ルピー: アショーカ柱の獅子（強化版）===
+    
+    ctx.fillStyle = designColor;
+    ctx.strokeStyle = designColor;
+    
+    // 上部「भारत」(インド)
+    ctx.font = 'bold ' + (R * 0.13) + 'px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('भारत', 0, -R * 0.78);
+    
+    // ライオンの頭（中央・正面・大きく）
+    ctx.beginPath();
+    ctx.ellipse(0, -R * 0.05, R * 0.25, R * 0.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // たてがみ（放射状、超太く）
+    ctx.lineWidth = R * 0.07;
+    ctx.lineCap = 'round';
+    const maneCount = 14;
+    for (let i = 0; i < maneCount; i++) {
+      const angle = (i / maneCount) * Math.PI * 1.4 - Math.PI - 0.2;
+      const x1 = Math.cos(angle) * R * 0.25;
+      const y1 = Math.sin(angle) * R * 0.3 - R * 0.05;
+      const x2 = Math.cos(angle) * R * 0.5;
+      const y2 = Math.sin(angle) * R * 0.55 - R * 0.05;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+    
+    // 目（鋭く・大きく）
+    ctx.fillStyle = coin.colors.highlight;
+    ctx.beginPath();
+    ctx.arc(-R * 0.1, -R * 0.1, R * 0.04, 0, Math.PI * 2);
+    ctx.arc(R * 0.1, -R * 0.1, R * 0.04, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 瞳
+    ctx.fillStyle = coin.colors.shadow;
+    ctx.beginPath();
+    ctx.arc(-R * 0.1, -R * 0.1, R * 0.025, 0, Math.PI * 2);
+    ctx.arc(R * 0.1, -R * 0.1, R * 0.025, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 鼻
+    ctx.fillStyle = coin.colors.dark;
+    ctx.beginPath();
+    ctx.ellipse(0, R * 0.05, R * 0.05, R * 0.04, 0, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 「₹1」（下に超大きく）
+    ctx.fillStyle = designColor;
+    ctx.font = 'bold ' + (R * 0.5) + 'px Georgia';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('₹1', 0, R * 0.55);
+    
+  }
+  
+  ctx.restore();
+}
+
+function drawParticles() {
+  STATE.particles.forEach(p => {
+    const alpha = p.life / p.maxLife;
+    const liquid = LIQUIDS[currentLang] || LIQUIDS.ja;
+    
+    // 縦長の水滴形に
+    ctx.save();
+    const angle = Math.atan2(p.vy, p.vx);
+    ctx.translate(p.x, p.y);
+    ctx.rotate(angle);
+    
+    // splashタイプは大きく、丸く
+    const sizeMul = p.type === 'splash' ? 1.3 : 1;
+    
+    // 水滴のグラデーション
+    const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, p.size * 1.5 * sizeMul);
+    grad.addColorStop(0, `rgba(255, 250, 230, ${alpha * 0.9})`);
+    grad.addColorStop(0.5, liquid.top.replace(/[\d.]+\)$/, `${alpha * 0.5})`));
+    grad.addColorStop(1, 'rgba(232, 198, 116, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, p.size * 1.3, p.size * 0.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // ハイライト
+    ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.6})`;
+    ctx.beginPath();
+    ctx.arc(-p.size * 0.3, -p.size * 0.2, p.size * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    
+    ctx.restore();
+  });
+}
+
+// リング状の波紋を描画
+function drawRipples() {
+  if (!STATE.ripples) STATE.ripples = [];
+  STATE.ripples = STATE.ripples.filter(r => {
+    if (r.delay > 0) { r.delay--; return true; }
+    r.life--;
+    const t = 1 - r.life / r.maxLife;
+    r.radius = r.radius + (r.maxRadius - r.radius) * 0.15;
+    r.currentAlpha = r.alpha * (1 - t);
+    return r.life > 0;
+  });
+  
+  STATE.ripples.forEach(r => {
+    if (r.delay > 0) return;
+    if (!r.currentAlpha) return;
+    
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 245, 220, ${r.currentAlpha * 0.7})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(r.x, r.y, r.radius, r.radius * 0.3, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    
+    // 内側の金色リング
+    ctx.strokeStyle = `rgba(232, 198, 116, ${r.currentAlpha * 0.4})`;
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    ctx.ellipse(r.x, r.y, r.radius * 0.92, r.radius * 0.92 * 0.3, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+// 金色キラめきを描画
+function drawSparkles() {
+  if (!STATE.sparkles) STATE.sparkles = [];
+  STATE.sparkles = STATE.sparkles.filter(s => {
+    s.life--;
+    s.rotation += 0.1;
+    return s.life > 0;
+  });
+  
+  STATE.sparkles.forEach(s => {
+    const alpha = s.life / s.maxLife;
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.rotate(s.rotation);
+    
+    // 4方向の光の線（十字）
+    const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, s.size * 2);
+    gradient.addColorStop(0, `rgba(255, 255, 240, ${alpha})`);
+    gradient.addColorStop(0.3, `rgba(255, 230, 170, ${alpha * 0.7})`);
+    gradient.addColorStop(1, 'rgba(232, 198, 116, 0)');
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(0, 0, s.size * 2, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // 光の線（4方向）
+    ctx.strokeStyle = `rgba(255, 245, 200, ${alpha * 0.8})`;
+    ctx.lineWidth = 0.8;
+    for (let i = 0; i < 4; i++) {
+      const angle = (i / 4) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(angle) * 1, Math.sin(angle) * 1);
+      ctx.lineTo(Math.cos(angle) * s.size * 1.8, Math.sin(angle) * s.size * 1.8);
+      ctx.stroke();
+    }
+    
+    ctx.restore();
+  });
+}
+
+function drawSpillDrops() {
+  STATE.spillDrops.forEach(d => {
+    if (d.delay > 0) return;
+    if (d.x < 0 || d.x > WIDTH || d.y < 0 || d.y > HEIGHT) return;
+    if (d.size <= 0) return;
+    const alpha = Math.min(1, d.life / 80);
+    const liquid = LIQUIDS[currentLang] || LIQUIDS.ja;
+    const grad = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.size);
+    grad.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+    grad.addColorStop(0.7, liquid.top.replace(/[\d.]+\)$/, `${alpha * 0.6})`));
+    grad.addColorStop(1, liquid.mid.replace(/[\d.]+\)$/, '0)'));
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+function drawScorePopups() {
+  STATE.scorePopups = STATE.scorePopups.filter(p => {
+    p.y += p.vy;
+    p.vy *= 0.97; // 減速（優雅に）
+    p.life--;
+    return p.life > 0;
+  });
+  
+  STATE.scorePopups.forEach(p => {
+    if (p.x < 0 || p.y < 0 || p.x > WIDTH || p.y > HEIGHT) return;
+    const lifeRatio = p.life / p.maxLife;
+    const alpha = lifeRatio;
+    // スケール: 出現時に拡大 → 浮き上がる
+    const scale = lifeRatio > 0.85 ? (1 - lifeRatio) / 0.15 * 0.5 + 0.5 : 1;
+    
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(p.x, p.y);
+    ctx.scale(scale, scale);
+    
+    // 影（柔らかい）
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 2;
+    
+    // メインテキスト
+    ctx.fillStyle = p.color;
+    ctx.font = 'bold 18px Cormorant Garamond, Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(p.text, 0, 0);
+    
+    // 上品な「pt」サブテキスト
+    if (p.text.startsWith('+')) {
+      ctx.shadowBlur = 3;
+      ctx.font = '10px Inter, sans-serif';
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = alpha * 0.7;
+      const ptText = (I18N[currentLang] || I18N.ja).pt;
+      ctx.fillText(ptText, 0, 14);
+    }
+    
+    ctx.restore();
+  });
+}
+
+function gameLoop() {
+  // 言語未選択時は描画しない（エラー回避）
+  if (!currentLang) {
+    requestAnimationFrame(gameLoop);
+    return;
+  }
+  
+  if (!STATE.gameOver) {
+    if (!STATE.overflowing) {
+      updateSurface();
+      updateCoins();
+      updateParticles();
+      checkOverflow();
+    } else {
+      updateSurface();
+      updateOverflow();
+      updateParticles();
+    }
+  }
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+function gameOver() {
+  STATE.gameOver = true;
+  if (STATE.totalScore > STATE.bestScore) {
+    STATE.bestScore = STATE.totalScore;
+    localStorage.setItem('bestScore_' + currentLang, STATE.bestScore);
+    document.getElementById('bestScore').textContent = STATE.bestScore.toFixed(1);
+  }
+  document.getElementById('finalScore').textContent = STATE.totalScore.toFixed(1);
+  document.getElementById('gameover').classList.add('show');
+}
+
+function resetGame() {
+  STATE.fallingCoins = [];
+  STATE.floatingCoins = [];
+  STATE.particles = [];
+  STATE.spillDrops = [];
+  STATE.scorePopups = [];
+  STATE.ripples = [];
+  STATE.sparkles = [];
+  STATE.glassShake = { x: 0, y: 0, intensity: 0 };
+  STATE.coinCount = 0;
+  STATE.totalScore = 0;
+  STATE.gameOver = false;
+  STATE.overflowing = false;
+  STATE.overflowProgress = 0;
+  STATE.isDragging = false;
+  initSurface();
+  updateUI();
+  document.getElementById('gameover').classList.remove('show');
+  showStatus(I18N[currentLang].dragHint);
+}
+
+function updateUI() {
+  document.getElementById('coinCount').textContent = STATE.coinCount;
+  document.getElementById('totalScore').textContent = STATE.totalScore.toFixed(1);
+  document.getElementById('bestScore').textContent = STATE.bestScore.toFixed(1);
+}
+
+let statusTimeout;
+function showStatus(text) {
+  document.getElementById('status').textContent = text;
+  clearTimeout(statusTimeout);
+  statusTimeout = setTimeout(() => {
+    if (!STATE.gameOver && !STATE.overflowing && currentLang) {
+      document.getElementById('status').textContent = I18N[currentLang].dragHint;
+    }
+  }, 1500);
+}
+
+function isCoinTouched(x, y) {
+  const dx = x - STATE.coinX;
+  const dy = y - STATE.coinY;
+  return Math.sqrt(dx * dx + dy * dy) < 60;
+}
+
+function startDrag(x, y) {
+  if (STATE.overflowing || STATE.gameOver) return;
+  
+  if (y < glassTopY - 5) {
+    STATE.isDragging = true;
+    
+    if (!isCoinTouched(x, y)) {
+      STATE.coinX = Math.max(COIN_MIN_X_RANGE(), Math.min(COIN_MAX_X_RANGE(), x));
+      STATE.coinY = Math.max(DROP_MIN_Y, Math.min(DROP_MAX_Y, y));
+    }
+    
+    STATE.dragOffsetX = STATE.coinX - x;
+    STATE.dragOffsetY = STATE.coinY - y;
+  }
+}
+
+function updateDrag(x, y) {
+  if (!STATE.isDragging) return;
+  let newX = x + STATE.dragOffsetX;
+  let newY = y + STATE.dragOffsetY;
+  STATE.coinX = Math.max(COIN_MIN_X_RANGE(), Math.min(COIN_MAX_X_RANGE(), newX));
+  STATE.coinY = Math.max(DROP_MIN_Y, Math.min(DROP_MAX_Y, newY));
+}
+
+function endDrag(x, y) {
+  if (!STATE.isDragging) return;
+  dropCoin(STATE.coinX, STATE.coinY);
+  STATE.isDragging = false;
+}
+
+canvas.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY));
+canvas.addEventListener('mousemove', (e) => updateDrag(e.clientX, e.clientY));
+canvas.addEventListener('mouseup', (e) => endDrag(e.clientX, e.clientY));
+canvas.addEventListener('mouseleave', () => { if (STATE.isDragging) STATE.isDragging = false; });
+
+canvas.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  const t = e.touches[0];
+  startDrag(t.clientX, t.clientY);
+}, { passive: false });
+
+canvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  const t = e.touches[0];
+  updateDrag(t.clientX, t.clientY);
+}, { passive: false });
+
+canvas.addEventListener('touchend', (e) => {
+  e.preventDefault();
+  if (e.changedTouches.length > 0) {
+    const t = e.changedTouches[0];
+    endDrag(t.clientX, t.clientY);
+  }
+}, { passive: false });
+
+window.addEventListener('resize', () => {
+  WIDTH = window.innerWidth;
+  HEIGHT = window.innerHeight;
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
+  updateGlassConfig();
+  DROP_MAX_Y = glassTopY - 25;
+});
+
+function initGame() {
+  COIN_RADIUS = (COINS[currentLang] || COINS.ja).radius;
+  updateGlassConfig();
+  DROP_MAX_Y = glassTopY - 25;
+  
+  // ベストスコアを言語別に
+  STATE.bestScore = parseFloat(localStorage.getItem('bestScore_' + currentLang) || '0');
+  
+  applyLanguage();
+  resetGame();
+}
+
+// ============================================
+// 起動
+// ============================================
+buildLangSelect();
+
+// 基本設定を初期化（言語選択前でも安全に）
+COIN_RADIUS = 14;
+updateGlassConfig();
+DROP_MAX_Y = glassTopY - 25;
+
+if (currentLang && I18N[currentLang]) {
+  // 既に言語選択済み
+  document.getElementById('langSelect').classList.add('hidden');
+  initGame();
+}
+
+gameLoop();
+
+console.log('TENSION Day 49: Move moon to top-right corner (JP)');
+</script>
+</body>
+</html>
